@@ -34,6 +34,7 @@ button.pri{background:var(--acc);color:#fff}
 button.sky{background:var(--sky);color:#04202e}
 button.ok{background:var(--ok);color:#06210f}
 button.big{min-height:64px;font-size:20px;width:100%}
+button.ghost{background:none;border:1px solid var(--sky);color:var(--sky);font-size:14px;width:100%}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 button:disabled{opacity:.45}
 input,select,textarea{font:inherit;font-size:16px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
@@ -103,6 +104,8 @@ svg.chart{width:100%;height:160px;display:block}
       <div class="row sp"><h3>Frequência cardíaca</h3><span class="pill" id="hrPill2">desligada</span></div>
       <p class="dim" style="font-size:14px">Na band: Configurações, Transmissão de dados de FC, ativar. Depois toque em conectar e escolha a band na lista.</p>
       <button class="sky" id="btHR">Conectar a band</button>
+      <button class="ghost" id="btHRtodos" style="margin-top:8px">A band não aparece? Mostrar todos os aparelhos</button>
+      <p class="dim" id="hrDica" style="font-size:13px;display:none"></p>
     </div>
     <button class="pri big" id="btStart">Começar a corrida</button>
     <p class="dim" style="font-size:14px">Deixe o app aberto na tela durante a corrida. Ele mantém a tela ligada e tem um modo bolso de tela preta, que gasta pouca bateria.</p>
@@ -384,16 +387,32 @@ async function reconecta(){
   const tenta=async()=>{if(!hr.dev||hr.manual)return;try{await ligaGatt();if(run.ativo)fala('Band conectada de novo.')}catch(e){hr.tent++;if(hr.tent<8)setTimeout(tenta,Math.min(30000,1000*2**hr.tent))}};
   tenta();
 }
-$('btHR').onclick=async()=>{
+function dicaHR(t){const d=$('hrDica');d.textContent=t;d.style.display=t?'block':'none'}
+async function conectaHR(todos){
   if(hr.on){hr.manual=true;try{hr.dev.gatt.disconnect()}catch(e){}hr.on=false;hr.bpm=0;hrUI();return}
-  if(!navigator.bluetooth){toast('Este navegador não tem Bluetooth web. Use o Chrome no Android, abrindo o app por https ou localhost.');return}
+  if(!navigator.bluetooth){dicaHR('Este navegador não tem Bluetooth web. Abra o app no Chrome do Android, pelo endereço https. Samsung Internet, navegador Huawei e iPhone não têm esse recurso.');return}
+  if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){dicaHR('O Bluetooth do celular parece desligado. Ligue e tente de novo.');return}
+  dicaHR('');
   try{
     hr.manual=false;
-    hr.dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+    const opt=todos?{acceptAllDevices:true,optionalServices:['heart_rate']}
+      :{filters:[{services:['heart_rate']},{namePrefix:'HUAWEI'},{namePrefix:'Huawei'},{namePrefix:'Band'}],optionalServices:['heart_rate']};
+    hr.dev=await navigator.bluetooth.requestDevice(opt);
     hr.dev.addEventListener('gattserverdisconnected',reconecta);
-    await ligaGatt();toast('Band conectada');
-  }catch(e){toast(e.name==='NotFoundError'?'Nenhuma band escolhida. Confira se a transmissão de FC está ativa na band.':'Não consegui conectar: '+e.message)}
-};
+    toast('Conectando a '+(hr.dev.name||'band')+'...');
+    await ligaGatt();toast('Band conectada');dicaHR('');
+  }catch(e){
+    console.log('BT',e.name,e.message);
+    if(e.name==='NotFoundError'&&/cancel/i.test(e.message)){dicaHR('A lista fechou sem escolher. Se a band não apareceu, confira: transmissão de FC ativa na band, Bluetooth e Localização ligados, e permissão de Dispositivos próximos para o Chrome. Depois tente "Mostrar todos os aparelhos".')}
+    else if(e.name==='NotFoundError'){dicaHR('A band conectou, mas não está mandando a frequência cardíaca. Na band, abra Configurações, Transmissão de dados de FC, e ative. Depois tente de novo. ('+e.message+')')}
+    else if(e.name==='SecurityError'||e.name==='NotAllowedError'){dicaHR('O Chrome bloqueou o Bluetooth. Abra o app pelo endereço https://ffonsa.github.io/Pista/ e permita Dispositivos próximos e Localização para o Chrome nas configurações do Android. ('+e.message+')')}
+    else if(e.name==='NetworkError'){dicaHR('A band não aceitou a conexão. Feche o app Huawei Saúde ou desligue o Bluetooth dele por um momento, deixe a tela de transmissão aberta na band e tente de novo. ('+e.message+')')}
+    else dicaHR('Não consegui conectar: '+e.name+' '+e.message);
+    try{hr.dev&&hr.dev.gatt.connected||(hr.manual=true)}catch(_){}
+  }
+}
+$('btHR').onclick=()=>conectaHR(false);
+$('btHRtodos').onclick=()=>conectaHR(true);
 setInterval(()=>{if(hr.on&&hr.ts&&Date.now()-hr.ts>10000){hr.bpm=0;hrUI()}},5000);
 
 /* ================= GPS e corrida ================= */
