@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12161c">
+<title>Pista</title>
+<meta name="description" content="App pessoal de corrida com GPS, frequência cardíaca da band por Bluetooth, coach por voz, musculação, dieta e progresso.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#12161c;--card:#1b2129;--card2:#232a34;--ink:#f2f4f7;--dim:#9aa4b2;--acc:#ff5a36;--sky:#4cc3ff;--ok:#5fd38d;--warn:#ffc341;--line:#2d3540;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+h1{font-size:28px;line-height:1.1;margin:4px 0 2px}
+h2{font-size:19px;margin:22px 0 8px}
+h3{font-size:16px;margin:0 0 6px}
+p{margin:6px 0}
+small,.dim{color:var(--dim)}
+main{max-width:720px;margin:0 auto;padding:12px 16px}
+section[data-v]{display:none}
+section[data-v].on{display:block}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin:10px 0}
+.card.hero{background:linear-gradient(135deg,#ff5a36,#d63a1a);color:#fff}
+.card.hero .dim{color:#ffe3da}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:10px 16px;background:var(--card2);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:#fff}
+button.sky{background:var(--sky);color:#04202e}
+button.ok{background:var(--ok);color:#06210f}
+button.big{min-height:64px;font-size:20px;width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45}
+input,select,textarea{font:inherit;font-size:16px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
+label{display:block;font-size:14px;color:var(--dim);margin:8px 0 4px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0d1015;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border-radius:0;font-size:12px;font-weight:600;color:var(--dim);padding:8px 2px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--acc)}
+.stat b{display:block;font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--dim)}
+.live .stat b{font-size:44px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--card2);font-size:13px;font-weight:600}
+.z1{background:#3a4656}.z2{background:#1f7a4a}.z3{background:#b08b12}.z4{background:#c8562a}.z5{background:#c22a3a}
+.bar{height:10px;background:var(--card2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+ul.clean{list-style:none;padding:0;margin:0}
+ul.clean li{padding:10px 0;border-bottom:1px solid var(--line)}
+ul.clean li:last-child{border:0}
+.ex{background:var(--card);border-radius:14px;padding:12px 14px;margin:8px 0}
+.sets{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sets button{min-width:56px;padding:6px 10px;font-size:14px}
+.sets button.done{background:var(--ok);color:#06210f}
+.check{display:flex;gap:10px;align-items:center}
+.check input{width:24px;height:24px;min-height:0}
+svg.chart{width:100%;height:160px;display:block}
+.note{border-left:4px solid var(--warn);padding:8px 12px;background:#2a2615;border-radius:8px;font-size:14px}
+#pocket{position:fixed;inset:0;background:#000;color:#555;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px}
+#pocket.on{display:flex}
+#pocket b{font-size:56px;color:#777;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:16px;right:16px;bottom:90px;background:#2c3440;padding:12px 16px;border-radius:12px;display:none;z-index:30}
+#toast.on{display:block}
+.phase{font-size:22px;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- HOJE -->
+<section data-v="hoje" class="on">
+  <div class="row sp"><h1>Pista</h1><span class="pill" id="hrPill">Band: desligada</span></div>
+  <p class="dim" id="hojeData"></p>
+  <div class="card hero" id="hojeCard"></div>
+  <div class="grid2">
+    <div class="card stat"><b id="kmSemana">0</b><span>km nesta semana</span></div>
+    <div class="card stat"><b id="treinosSemana">0</b><span>treinos de força na semana</span></div>
+  </div>
+  <div class="card" id="hojeDieta"></div>
+  <h2>Semana-tipo</h2>
+  <div class="card"><ul class="clean" id="semanaLista"></ul></div>
+</section>
+
+<!-- CORRIDA -->
+<section data-v="corrida">
+  <div id="runSetup">
+    <h1>Corrida</h1>
+    <p class="dim" id="runWeekInfo"></p>
+    <label for="runTipo">Tipo de corrida</label>
+    <select id="runTipo">
+      <option value="intervalado">Intervalado ou ritmo (quarta)</option>
+      <option value="longa">Longa, bem leve (sábado)</option>
+      <option value="leve">Leve (sexta, opcional)</option>
+      <option value="livre">Livre, sem plano</option>
+    </select>
+    <div class="card" id="runPlano"></div>
+    <div class="card">
+      <div class="row sp"><h3>Frequência cardíaca</h3><span class="pill" id="hrPill2">desligada</span></div>
+      <p class="dim" style="font-size:14px">Na band: Configurações, Transmissão de dados de FC, ativar. Depois toque em conectar e escolha a band na lista.</p>
+      <button class="sky" id="btHR">Conectar a band</button>
+    </div>
+    <button class="pri big" id="btStart">Começar a corrida</button>
+    <p class="dim" style="font-size:14px">Deixe o app aberto na tela durante a corrida. Ele mantém a tela ligada e tem um modo bolso de tela preta, que gasta pouca bateria.</p>
+  </div>
+
+  <div id="runLive" class="live" hidden>
+    <div class="row sp"><span class="phase" id="livePhase">Aquecimento</span><span class="pill" id="liveZone">sem FC</span></div>
+    <p class="dim" id="livePhaseSub"></p>
+    <div class="bar"><i id="livePhaseBar" style="width:0"></i></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card stat"><b id="lvTempo">0:00</b><span>tempo</span></div>
+      <div class="card stat"><b id="lvDist">0,00</b><span>km</span></div>
+      <div class="card stat"><b id="lvPace">--:--</b><span>ritmo atual /km</span></div>
+      <div class="card stat"><b id="lvHR">--</b><span>batimentos por minuto</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card stat"><b id="lvPaceMed" style="font-size:26px">--:--</b><span>ritmo médio /km</span></div>
+      <div class="card stat"><b id="lvGps" style="font-size:26px">--</b><span>precisão do GPS (m)</span></div>
+    </div>
+    <svg class="chart" id="lvMapa" viewBox="0 0 300 160" aria-label="Trajeto"></svg>
+    <div class="grid3">
+      <button id="btPause">Pausar</button>
+      <button id="btPocket">Modo bolso</button>
+      <button class="pri" id="btStop">Terminar</button>
+    </div>
+    <p class="note" id="lvAviso" hidden></p>
+  </div>
+
+  <h2>Histórico</h2>
+  <div class="card"><ul class="clean" id="histLista"></ul></div>
+  <div class="row">
+    <label class="btn" for="gpxIn" style="display:inline-flex;align-items:center">Importar GPX</label>
+    <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+  </div>
+</section>
+
+<!-- TREINO -->
+<section data-v="treino">
+  <h1>Musculação</h1>
+  <label for="trSel">Treino</label>
+  <select id="trSel"></select>
+  <div id="trLista"></div>
+  <div class="card" id="restBox" hidden>
+    <div class="row sp"><h3>Descanso</h3><b id="restT" style="font-size:30px;font-variant-numeric:tabular-nums">0:00</b></div>
+    <div class="row"><button id="restMenos">-15 s</button><button id="restMais">+15 s</button><button id="restFim">Pular</button></div>
+  </div>
+  <div class="card">
+    <h3>Prancha</h3>
+    <p class="dim">3 séries de 30 a 45 segundos, ao fim de dois treinos.</p>
+    <div class="row"><button id="prBtn">Prancha de 40 s</button><b id="prT" style="font-size:24px">0:40</b></div>
+  </div>
+  <button class="ok big" id="trFim">Concluir treino</button>
+  <h2>Como progredir</h2>
+  <div class="card"><ul class="clean">
+    <li>Aqueça 5 a 10 minutos e faça uma série leve do primeiro exercício.</li>
+    <li>Deixe 1 ou 2 repetições sobrando no fim de cada série. Técnica vem antes de peso.</li>
+    <li>Quando fizer o topo das repetições em todas as séries, aumente um pouco a carga na semana seguinte. O app avisa quando for a hora.</li>
+  </ul></div>
+</section>
+
+<!-- DIETA -->
+<section data-v="dieta">
+  <h1>Alimentação</h1>
+  <div class="grid3">
+    <div class="card stat"><b id="dtKcal">--</b><span>kcal por dia</span></div>
+    <div class="card stat"><b id="dtProt">--</b><span>g de proteína</span></div>
+    <div class="card stat"><b id="dtAgua">--</b><span>litros de água</span></div>
+  </div>
+  <div class="card">
+    <div class="row sp"><h3>Água hoje</h3><span id="aguaTxt">0 copos</span></div>
+    <div class="bar"><i id="aguaBar" style="width:0"></i></div>
+    <div class="row" style="margin-top:8px"><button id="aguaMais">+1 copo (250 ml)</button><button id="aguaMenos">-1</button></div>
+  </div>
+  <h2>Refeições de hoje</h2>
+  <div id="refLista"></div>
+  <h2>Montando o prato</h2>
+  <div class="card"><ul class="clean" id="pratoLista"></ul></div>
+  <h2>Dicas</h2>
+  <div class="card"><ul class="clean" id="dicasLista"></ul></div>
+</section>
+
+<!-- PROGRESSO -->
+<section data-v="prog">
+  <h1>Progresso</h1>
+  <div class="grid2">
+    <div class="card stat"><b id="pgPerdido">--</b><span>kg perdidos</span></div>
+    <div class="card stat"><b id="pgCintura">--</b><span>cm de cintura a menos</span></div>
+  </div>
+  <div class="card">
+    <h3>Peso por semana</h3>
+    <svg class="chart" id="pgPeso" viewBox="0 0 300 160"></svg>
+  </div>
+  <div class="card">
+    <h3>Km por semana</h3>
+    <svg class="chart" id="pgKm" viewBox="0 0 300 160"></svg>
+  </div>
+  <div class="card">
+    <h3>Registro da semana</h3>
+    <p class="dim" style="font-size:14px">Pese-se sempre no mesmo dia, de manhã, em jejum. Meça a cintura na altura do umbigo.</p>
+    <div class="grid2">
+      <div><label for="pgData">Data</label><input type="date" id="pgData"></div>
+      <div><label for="pgKg">Peso (kg)</label><input type="number" id="pgKg" step="0.1" inputmode="decimal"></div>
+      <div><label for="pgCm">Cintura (cm)</label><input type="number" id="pgCm" step="0.5" inputmode="decimal"></div>
+      <div><label for="pgPassos">Média de passos</label><input type="number" id="pgPassos" inputmode="numeric"></div>
+    </div>
+    <label for="pgSenti">Como me senti</label>
+    <input id="pgSenti">
+    <button class="pri" id="pgSalvar" style="margin-top:10px;width:100%">Salvar registro</button>
+  </div>
+  <div class="card"><ul class="clean" id="pgLista"></ul></div>
+
+  <h2>Ajustes</h2>
+  <div class="card">
+    <div class="grid2">
+      <div><label for="cfIdade">Idade</label><input type="number" id="cfIdade" inputmode="numeric"></div>
+      <div><label for="cfSexo">Sexo</label><select id="cfSexo"><option>Masculino</option><option>Feminino</option></select></div>
+      <div><label for="cfPeso">Peso atual (kg)</label><input type="number" id="cfPeso" step="0.1" inputmode="decimal"></div>
+      <div><label for="cfAltura">Altura (cm)</label><input type="number" id="cfAltura" inputmode="numeric"></div>
+      <div><label for="cfAtiv">Nível de atividade</label><select id="cfAtiv"><option>Sedentário</option><option>Leve</option><option>Moderado</option><option>Alto</option></select></div>
+      <div><label for="cfMeta">Meta de peso (kg)</label><input type="number" id="cfMeta" step="0.1" inputmode="decimal"></div>
+      <div><label for="cfInicio">Início do plano (segunda)</label><input type="date" id="cfInicio"></div>
+      <div><label for="cfFcMax">FC máxima (bpm)</label><input type="number" id="cfFcMax" inputmode="numeric"></div>
+    </div>
+    <p class="dim" style="font-size:14px" id="cfFcInfo"></p>
+    <label class="check"><input type="checkbox" id="cfVoz"> Coach por voz</label>
+    <label class="check"><input type="checkbox" id="cfVib"> Vibrar nos avisos</label>
+    <button class="pri" id="cfSalvar" style="margin-top:10px;width:100%">Salvar ajustes</button>
+    <p class="dim" id="cfNums" style="font-size:14px"></p>
+  </div>
+  <div class="card">
+    <h3>Cópia de segurança</h3>
+    <p class="dim" style="font-size:14px">Os dados ficam só neste celular. Baixe uma cópia de vez em quando.</p>
+    <div class="row"><button id="bkSair">Baixar cópia</button><label class="btn" for="bkIn" style="display:inline-flex;align-items:center">Restaurar cópia</label><input type="file" id="bkIn" accept=".json" hidden></div>
+  </div>
+  <p class="note">Estes números são estimativas e não substituem avaliação médica nem acompanhamento de nutricionista e de educador físico. Se sentir dor no peito, falta de ar fora do normal ou tontura, pare e procure um médico.</p>
+</section>
+
+</main>
+
+<nav id="nav">
+  <button data-go="hoje" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoje</button>
+  <button data-go="corrida"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="4" r="2"/><path d="M7 21l3-6 3 2v5M10 15l1-5 4 2 3-1M8 9l3-2"/></svg>Corrida</button>
+  <button data-go="treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>Treino</button>
+  <button data-go="dieta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="7"/><path d="M12 6V3M9 13h6"/></svg>Dieta</button>
+  <button data-go="prog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progresso</button>
+</nav>
+
+<div id="pocket" role="dialog" aria-label="Modo bolso">
+  <p>Modo bolso</p><b id="pkDist">0,00</b><p id="pkTempo">0:00</p>
+  <p style="margin-top:40px">Toque duas vezes para sair</p>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ================= dados do plano (da planilha) ================= */
+const SEMANA=[
+ ['Segunda','Perna','50 a 60 min','forca','Perna'],
+ ['Terça','Peito, ombro e tríceps','50 a 60 min','forca','Peito, ombro e tríceps'],
+ ['Quarta','Corrida: intervalado ou ritmo','40 a 50 min','corrida','intervalado'],
+ ['Quinta','Costas e bíceps','50 a 60 min','forca','Costas e bíceps'],
+ ['Sexta','Corrida leve (opcional) ou descanso','30 a 35 min','corrida','leve'],
+ ['Sábado','Corrida longa, bem leve','50 a 70 min','corrida','longa'],
+ ['Domingo','Descanso','—','descanso','']
+];
+const EXS={
+ 'Perna':[['Agachamento livre ou no Smith',3,'8 a 12',90],['Leg press',3,'10 a 12',90],['Stiff',3,'10 a 12',90],['Cadeira extensora',3,'12 a 15',60],['Mesa flexora',3,'12 a 15',60],['Panturrilha em pé',3,'15',45]],
+ 'Peito, ombro e tríceps':[['Supino reto (barra ou halteres)',3,'8 a 12',90],['Supino inclinado com halteres',3,'10 a 12',75],['Desenvolvimento com halteres',3,'10 a 12',75],['Elevação lateral',3,'12 a 15',60],['Tríceps na polia',3,'12',60],['Tríceps francês',2,'12',60]],
+ 'Costas e bíceps':[['Puxada na frente',3,'10 a 12',90],['Remada baixa',3,'10 a 12',90],['Remada unilateral com halter',3,'10 por lado',60],['Crucifixo inverso',2,'15',60],['Rosca direta',3,'10 a 12',60],['Rosca martelo',2,'12',60]]
+};
+/* intervalado: [descricao, blocos] ; bloco = [tipo, minutos] ; teste = distancia */
+const F=(n,f,t)=>{const b=[];for(let i=0;i<n;i++){b.push(['forte',f]);if(i<n-1||t)b.push(['trote',t]);}return b};
+const PLANO=[
+ ['6 x 1 min forte + 2 min trote',F(6,1,2),6,4],
+ ['8 x 1 min forte + 2 min trote',F(8,1,2),6.5,4],
+ ['5 x 3 min forte + 2 min trote',F(5,3,2),7,5],
+ ['4 x 3 min forte + 2 min trote',F(4,3,2),5,4],
+ ['3 x 5 min em ritmo forte + 2 min trote',F(3,5,2),7.5,5],
+ ['4 x 5 min em ritmo forte + 2 min trote',F(4,5,2),8,5],
+ ['15 min seguidos em ritmo forte',[['forte',15]],8.5,5],
+ ['4 x 3 min forte + 2 min trote',F(4,3,2),6,4],
+ ['3 x 8 min em ritmo forte + 2 min trote',F(3,8,2),9,6],
+ ['20 min seguidos em ritmo forte',[['forte',20]],9.5,6],
+ ['8 x 2 min forte + 1 min trote',F(8,2,1),10,6],
+ ['Teste: 5 km no melhor ritmo que aguentar com controle','teste5',6,4]
+];
+const REFEICOES=[
+ ['Café da manhã',.25,'2 ovos mexidos com 1 pão francês, café sem açúcar e 1 fruta','Iogurte natural com aveia e banana; tapioca com queijo branco'],
+ ['Lanche da manhã',.10,'1 fruta e um punhado pequeno de castanhas','Iogurte natural; 1 fatia de queijo minas'],
+ ['Almoço',.30,'Prato montado: salada, arroz e feijão, frango grelhado ou carne moída magra','Ovos ou carne de sol magra no lugar do frango; mandioca ou batata no lugar do arroz'],
+ ['Lanche da tarde',.10,'Iogurte natural com 1 fruta','Sanduíche de pão integral com ovo ou frango desfiado; vitamina de fruta com leite, sem açúcar'],
+ ['Jantar',.25,'Omelete de 2 ou 3 ovos com legumes e salada','Wrap integral com frango desfiado e salada; sobra do almoço com menos arroz']
+];
+const PRATO=[['Salada e legumes','Metade do prato','Alface, tomate, couve, abobrinha, chuchu, quiabo, cenoura, pepino'],['Proteína','1/4 do prato (palma da mão)','Frango, carne magra, carne moída magra, ovos, carne de sol magra'],['Carboidrato','1/4 do prato (um punho fechado)','Arroz, mandioca, batata, inhame, macarrão'],['Feijão','1 concha','Feijão, lentilha, grão-de-bico'],['Gordura','1 colher de chá','Azeite na salada; castanhas em pequena quantidade']];
+const DICAS=['Beba água, café e chá sem açúcar. Refrigerante, suco adoçado e bebida alcoólica atrasam a perda de peso.','Frituras, doces e salgados ficam para ocasiões, não para o dia a dia.','Coma devagar e pare quando estiver satisfeito, não cheio. Uma refeição fora do plano não estraga a semana.','Para ganhar tempo: cozinhe frango, carne moída, arroz e feijão para 3 dias de uma vez e deixe salada lavada na geladeira.','Para porções exatas e um plano ajustado aos seus exames, procure um nutricionista.'];
+
+/* ================= utilidades ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtT=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const fmtKm=m=>(m/1000).toFixed(2).replace('.',',');
+const fmtPace=spk=>(!isFinite(spk)||spk<=0||spk>1800)?'--:--':fmtT(spk);
+const num=(v,d=1)=>Number(v).toFixed(d).replace('.',',');
+const hojeISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const parseISO=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),3500)};
+const load=(k,d)=>{try{const v=localStorage.getItem('pista.'+k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('pista.'+k,JSON.stringify(v))}catch(e){toast('Não consegui salvar no celular')}};
+
+/* ================= configuracao ================= */
+const CFG_PAD={idade:0,sexo:'Masculino',peso:0,altura:0,ativ:'Moderado',meta:0,inicio:'2026-12-14',fcmax:0,voz:true,vib:true};
+const temDados=()=>cfg.idade>0&&cfg.peso>0&&cfg.altura>0;
+let cfg=Object.assign({},CFG_PAD,load('cfg',{}));
+const fcMax=()=>cfg.fcmax>0?cfg.fcmax:Math.round(208-0.7*(cfg.idade||30));
+function numeros(){
+  if(!temDados())return {rep:0,tot:0,meta:0,prot:0,agua:0};
+  const rep=Math.round(10*cfg.peso+6.25*cfg.altura-5*cfg.idade+(cfg.sexo==='Feminino'?-161:5));
+  const fat={'Sedentário':1.2,'Leve':1.375,'Moderado':1.55,'Alto':1.725}[cfg.ativ]||1.2;
+  const tot=Math.round(rep*fat);
+  const meta=Math.round(Math.max(rep,tot-Math.min(500,tot*.2))/10)*10;
+  const prot=Math.round(1.6*(cfg.meta||cfg.peso));
+  const agua=Math.round(cfg.peso*.035*10)/10;
+  return {rep,tot,meta,prot,agua};
+}
+function zona(hr){const p=hr/fcMax();return p<.6?1:p<.7?2:p<.8?3:p<.9?4:5}
+function semanaPlano(d=new Date()){
+  const ini=parseISO(cfg.inicio);const dias=Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-ini)/864e5);
+  if(dias<0)return 0;return Math.min(12,Math.floor(dias/7)+1);
+}
+const diaIdx=(d=new Date())=>(d.getDay()+6)%7;
+
+/* ================= armazenamento de corridas (IndexedDB) ================= */
+let dbp=null;
+function db(){if(!dbp)dbp=new Promise((ok,er)=>{const r=indexedDB.open('pista',1);r.onupgradeneeded=()=>r.result.createObjectStore('corridas',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});return dbp}
+async function dbAll(){try{const d=await db();return await new Promise(ok=>{const q=d.transaction('corridas').objectStore('corridas').getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}catch(e){return []}}
+async function dbPut(o){const d=await db();return new Promise((ok,er)=>{const t=d.transaction('corridas','readwrite');t.objectStore('corridas').put(o);t.oncomplete=ok;t.onerror=()=>er(t.error)})}
+async function dbDel(id){const d=await db();return new Promise(ok=>{const t=d.transaction('corridas','readwrite');t.objectStore('corridas').delete(id);t.oncomplete=ok})}
+
+/* ================= voz e vibracao ================= */
+let vozPt=null;
+function pegaVoz(){const v=speechSynthesis.getVoices();vozPt=v.find(x=>/pt[-_]BR/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null}
+if('speechSynthesis' in window){pegaVoz();speechSynthesis.onvoiceschanged=pegaVoz}
+function fala(t,vib){
+  if(cfg.vib&&navigator.vibrate)navigator.vibrate(vib||[200]);
+  if(!cfg.voz||!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';if(vozPt)u.voice=vozPt;u.rate=1.05;
+  speechSynthesis.speak(u);
+}
+let actx=null;
+function bip(f=880,d=.15){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+const falaT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+(h>1?' horas ':' hora '):'')+(m?m+(m>1?' minutos':' minuto'):'')+(x?(m||h?' e ':'')+x+' segundos':'')};
+const falaKm=k=>{const r=Math.round(k*10)/10;return (r%1?String(r).replace('.',' vírgula '):String(r))+(r===1?' quilômetro':' quilômetros')};
+const falaPace=spk=>{if(!isFinite(spk)||spk<=0)return '';return falaT(spk)};
+
+/* ================= frequencia cardiaca (Web Bluetooth) ================= */
+const hr={dev:null,bpm:0,ts:0,on:false,tent:0};
+function hrUI(){
+  const t=hr.on?(hr.bpm?hr.bpm+' bpm':'conectada'):'desligada';
+  $('hrPill').textContent='Band: '+t;$('hrPill2').textContent=t;
+  $('btHR').textContent=hr.on?'Desconectar a band':'Conectar a band';
+}
+function lerHR(ev){
+  const v=ev.target.value,fl=v.getUint8(0);
+  hr.bpm=(fl&1)?v.getUint16(1,true):v.getUint8(1);hr.ts=Date.now();
+  if(run.ativo&&hr.bpm>0)run.hrs.push([Date.now(),hr.bpm]);
+  hrUI();
+}
+async function ligaGatt(){
+  const s=await hr.dev.gatt.connect();
+  const sv=await s.getPrimaryService('heart_rate');
+  const ch=await sv.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged',lerHR);
+  await ch.startNotifications();
+  hr.on=true;hr.tent=0;hrUI();
+}
+async function reconecta(){
+  hr.on=false;hrUI();if(!hr.dev||hr.manual)return;
+  if(run.ativo)fala('A band desconectou. Tentando de novo.',[100,100,100]);
+  const tenta=async()=>{if(!hr.dev||hr.manual)return;try{await ligaGatt();if(run.ativo)fala('Band conectada de novo.')}catch(e){hr.tent++;if(hr.tent<8)setTimeout(tenta,Math.min(30000,1000*2**hr.tent))}};
+  tenta();
+}
+$('btHR').onclick=async()=>{
+  if(hr.on){hr.manual=true;try{hr.dev.gatt.disconnect()}catch(e){}hr.on=false;hr.bpm=0;hrUI();return}
+  if(!navigator.bluetooth){toast('Este navegador não tem Bluetooth web. Use o Chrome no Android, abrindo o app por https ou localhost.');return}
+  try{
+    hr.manual=false;
+    hr.dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+    hr.dev.addEventListener('gattserverdisconnected',reconecta);
+    await ligaGatt();toast('Band conectada');
+  }catch(e){toast(e.name==='NotFoundError'?'Nenhuma band escolhida. Confira se a transmissão de FC está ativa na band.':'Não consegui conectar: '+e.message)}
+};
+setInterval(()=>{if(hr.on&&hr.ts&&Date.now()-hr.ts>10000){hr.bpm=0;hrUI()}},5000);
+
+/* ================= GPS e corrida ================= */
+const run={ativo:false,pausa:false,t0:0,tPausado:0,pausaIni:0,dist:0,pts:[],hrs:[],ult:null,watch:null,tipo:'livre',blocos:[],bloco:-1,blocoIni:0,proxKm:1000,splits:[],alvoKm:0,avisoZona:0,meio:false,wake:null,km0t:0,acc:0,lacuna:0};
+function hav(a,b){const R=6371e3,r=Math.PI/180,dl=(b[1]-a[1])*r,dp=(b[0]-a[0])*r,x=Math.sin(dp/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const tCorrido=()=>run.ativo?((run.pausa?run.pausaIni:Date.now())-run.t0-run.tPausado)/1000:0;
+function paceAtual(){const p=run.pts,now=p.length&&p[p.length-1][2];let d=0,i=p.length-1;while(i>0&&now-p[i-1][2]<30000){d+=hav(p[i-1],p[i]);i--}const dt=(now-(p[i]?.[2]||now))/1000;return d>15?dt/(d/1000):Infinity}
+function onPos(pos){
+  const c=pos.coords;run.acc=c.accuracy;$('lvGps').textContent=Math.round(c.accuracy);
+  if(!run.ativo||run.pausa)return;
+  if(c.accuracy>30)return;
+  const p=[c.latitude,c.longitude,pos.timestamp||Date.now(),c.altitude??null];
+  if(run.ult){
+    const d=hav(run.ult,p),dt=(p[2]-run.ult[2])/1000;
+    if(dt<=0)return;
+    if(d/dt>8)return;              /* salto improvavel para corrida */
+    if(d<Math.max(2,c.accuracy*.3))return; /* parado ou ruido */
+    if(dt>20){run.lacuna+=dt}
+    run.dist+=d;
+  }
+  run.ult=p;run.pts.push(p);
+  coachDist();
+}
+async function wakeOn(){try{if('wakeLock' in navigator){run.wake=await navigator.wakeLock.request('screen');run.wake.addEventListener('release',()=>{run.wake=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&run.ativo){wakeOn();if(run.sumiu){const s=(Date.now()-run.sumiu)/1000;if(s>15)$('lvAviso').hidden=false,$('lvAviso').textContent='O app ficou em segundo plano por '+fmtT(s)+'. Nesse trecho o GPS pode ter parado, e a distância foi ligada em linha reta.';}run.sumiu=0}
+  else if(run.ativo)run.sumiu=Date.now();
+});
+
+function montaBlocos(tipo,sem){
+  const w=PLANO[Math.max(0,sem-1)];run.alvoKm=0;
+  if(tipo==='intervalado'){
+    if(w[1]==='teste5'){run.alvoKm=5;return [['aquec',10],['teste',0],['volta',5]]}
+    return [['aquec',10],...w[1],['volta',5]];
+  }
+  if(tipo==='longa'){run.alvoKm=w[2];return []}
+  if(tipo==='leve'){run.alvoKm=w[3];return []}
+  return [];
+}
+const NOMES={aquec:'Aquecimento leve',forte:'Forte',trote:'Trote',volta:'Volta à calma',teste:'Teste de 5 km'};
+function iniciaBloco(i){
+  run.bloco=i;run.blocoIni=tCorrido();
+  const b=run.blocos[i];if(!b){$('livePhase').textContent='Treino concluído';$('livePhaseSub').textContent='Pode terminar quando quiser';fala('Treino do dia concluído. Muito bem. Pode terminar a corrida.',[300,100,300]);return}
+  if(b[0]==='teste')run.testeD0=run.dist;
+  const nForte=run.blocos.slice(0,i+1).filter(x=>x[0]==='forte').length,totF=run.blocos.filter(x=>x[0]==='forte').length;
+  let t=NOMES[b[0]]+(b[1]?' por '+b[1]+(b[1]===1?' minuto':' minutos'):'');
+  if(b[0]==='forte'&&totF>1)t+=', tiro '+nForte+' de '+totF;
+  if(b[0]==='teste')t='Começou o teste. Corra 5 quilômetros no melhor ritmo que aguentar com controle.';
+  if(b[0]==='volta')t='Acabou a parte forte. '+t+'.';
+  bip(b[0]==='forte'?1200:700,.3);fala(t,b[0]==='forte'?[400,100,400]:[200]);
+}
+function coachTempo(){
+  if(!run.ativo||run.pausa)return;
+  const t=tCorrido();
+  if(run.blocos.length&&run.bloco>=0&&run.bloco<run.blocos.length){
+    const b=run.blocos[run.bloco];
+    if(b[0]==='teste'){
+      const d=run.dist-run.testeD0;$('livePhase').textContent='Teste de 5 km';$('livePhaseSub').textContent=fmtKm(d)+' de 5,00 km';$('livePhaseBar').style.width=Math.min(100,d/50)+'%';
+      if(d>=5000){fala('Cinco quilômetros! Tempo do teste: '+falaT(t-run.blocoIni)+'.',[500,100,500]);run.testeTempo=t-run.blocoIni;iniciaBloco(run.bloco+1)}
+    }else{
+      const dur=b[1]*60,el=t-run.blocoIni,rest=dur-el;
+      $('livePhase').textContent=NOMES[b[0]];$('livePhaseSub').textContent='Faltam '+fmtT(rest)+(run.blocos[run.bloco+1]?' · depois: '+NOMES[run.blocos[run.bloco+1][0]]:'');
+      $('livePhaseBar').style.width=Math.min(100,el/dur*100)+'%';
+      if(rest<=3.2&&rest>0&&!run['cd'+run.bloco+'_'+Math.ceil(rest)]){run['cd'+run.bloco+'_'+Math.ceil(rest)]=1;bip(600,.12)}
+      if(dur>=180&&Math.abs(rest-60)<.6&&!run['m'+run.bloco]){run['m'+run.bloco]=1;fala('Falta um minuto.')}
+      if(rest<=0)iniciaBloco(run.bloco+1);
+    }
+  }else if(!run.blocos.length){
+    $('livePhase').textContent={longa:'Longa, bem leve',leve:'Corrida leve',livre:'Corrida livre'}[run.tipo]||'Corrida';
+    if(run.alvoKm){const p=run.dist/(run.alvoKm*1000);$('livePhaseSub').textContent='Meta: '+num(run.alvoKm,1)+' km · faltam '+fmtKm(Math.max(0,run.alvoKm*1000-run.dist))+' km';$('livePhaseBar').style.width=Math.min(100,p*100)+'%'}
+    else{$('livePhaseSub').textContent='Sem meta';$('livePhaseBar').style.width='0'}
+  }
+  /* zona de FC nas corridas leves */
+  if(hr.on&&hr.bpm&&(run.tipo==='longa'||run.tipo==='leve')){
+    const z=zona(hr.bpm);
+    if(z>=3){if(!run.zIni)run.zIni=Date.now();if(Date.now()-run.zIni>20000&&Date.now()-run.avisoZona>90000){run.avisoZona=Date.now();fala('Frequência '+hr.bpm+'. Você saiu da zona leve. Diminua o ritmo, até conseguir conversar.',[150,80,150,80,150])}}
+    else run.zIni=0;
+  }
+}
+function coachDist(){
+  if(run.dist>=run.proxKm){
+    const t=tCorrido(),sp=t-run.km0t;run.km0t=t;run.splits.push(sp);
+    const k=run.proxKm/1000;run.proxKm+=1000;
+    let txt=falaKm(k)+'. Tempo '+falaT(t)+'. Este quilômetro: '+falaPace(sp)+'.';
+    if(hr.on&&hr.bpm)txt+=' Frequência '+hr.bpm+', zona '+zona(hr.bpm)+'.';
+    if(run.alvoKm&&run.alvoKm>k)txt+=' Faltam '+falaKm(run.alvoKm-k)+'.';
+    fala(txt);
+  }
+  if(run.alvoKm&&!run.meio&&run.dist>=run.alvoKm*500){run.meio=1;if(run.alvoKm>=4)fala('Metade da meta. Siga leve.')}
+  if(run.alvoKm&&!run.meta&&!run.blocos.length&&run.dist>=run.alvoKm*1000){run.meta=1;fala('Meta de '+falaKm(run.alvoKm)+' cumprida. Ótimo trabalho.',[300,100,300,100,300])}
+}
+function desenhaMapa(svg,pts){
+  if(!pts||pts.length<2){svg.innerHTML='<text x="150" y="85" text-anchor="middle" fill="#9aa4b2" font-size="12">O trajeto aparece aqui</text>';return}
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of pts){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+  const k=Math.cos(a*Math.PI/180),w=Math.max((d-c)*k,1e-6),h=Math.max(b-a,1e-6),s=Math.min(280/w,140/h);
+  const xy=p=>[(150+((p[1]-(c+d)/2)*k)*s).toFixed(1),(80-(p[0]-(a+b)/2)*s).toFixed(1)];
+  const step=Math.max(1,Math.floor(pts.length/600));let dd='';for(let i=0;i<pts.length;i+=step){const q=xy(pts[i]);dd+=(i?'L':'M')+q[0]+' '+q[1]}
+  const e=xy(pts[pts.length-1]),st=xy(pts[0]);
+  svg.innerHTML='<path d="'+dd+'" fill="none" stroke="#ff5a36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+st[0]+'" cy="'+st[1]+'" r="5" fill="#5fd38d"/><circle cx="'+e[0]+'" cy="'+e[1]+'" r="5" fill="#fff"/>';
+}
+let tick=null,mapaT=0;
+function telaLive(){
+  const t=tCorrido();$('lvTempo').textContent=fmtT(t);$('lvDist').textContent=fmtKm(run.dist);
+  $('lvPace').textContent=fmtPace(paceAtual());$('lvPaceMed').textContent=fmtPace(run.dist>50?t/(run.dist/1000):Infinity);
+  $('pkDist').textContent=fmtKm(run.dist);$('pkTempo').textContent=fmtT(t);
+  if(hr.on&&hr.bpm){$('lvHR').textContent=hr.bpm;const z=zona(hr.bpm);const e=$('liveZone');e.textContent='Zona '+z;e.className='pill z'+z}else{$('lvHR').textContent='--';$('liveZone').textContent='sem FC';$('liveZone').className='pill'}
+  if(Date.now()-mapaT>5000){mapaT=Date.now();desenhaMapa($('lvMapa'),run.pts)}
+  coachTempo();
+}
+$('btStart').onclick=async()=>{
+  if(!navigator.geolocation){toast('Este navegador não dá acesso ao GPS.');return}
+  try{actx=actx||new AudioContext();actx.resume()}catch(e){}
+  if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}
+  const sem=Math.max(1,semanaPlano());
+  Object.assign(run,{ativo:true,pausa:false,t0:Date.now(),tPausado:0,dist:0,pts:[],hrs:[],ult:null,tipo:$('runTipo').value,bloco:-1,proxKm:1000,splits:[],avisoZona:0,meio:false,meta:0,km0t:0,lacuna:0,sumiu:0,zIni:0,testeTempo:0,semana:sem});
+  for(const k in run)if(/^(cd|m)\d/.test(k))delete run[k];
+  run.blocos=montaBlocos(run.tipo,sem);
+  $('runSetup').hidden=true;$('runLive').hidden=false;$('lvAviso').hidden=true;$('nav').style.display='none';
+  run.watch=navigator.geolocation.watchPosition(onPos,e=>{$('lvAviso').hidden=false;$('lvAviso').textContent=e.code===1?'O GPS foi negado. Libere a localização para este site nas configurações do Chrome.':'Procurando sinal de GPS...'},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  await wakeOn();
+  if(run.blocos.length)iniciaBloco(0);else fala('Corrida iniciada.'+(run.alvoKm?' Meta de hoje: '+falaKm(run.alvoKm)+', bem leve.':''));
+  tick=setInterval(telaLive,500);telaLive();
+};
+$('btPause').onclick=()=>{
+  if(!run.pausa){run.pausa=true;run.pausaIni=Date.now();$('btPause').textContent='Continuar';fala('Pausado.')}
+  else{run.tPausado+=Date.now()-run.pausaIni;run.pausa=false;run.ult=null;$('btPause').textContent='Pausar';fala('Continuando.')}
+};
+$('btPocket').onclick=()=>$('pocket').classList.add('on');
+$('pocket').ondblclick=()=>$('pocket').classList.remove('on');
+$('btStop').onclick=async()=>{
+  if(!confirmar('Terminar e salvar a corrida?'))return;
+  if(run.pausa){run.tPausado+=Date.now()-run.pausaIni;run.pausa=false}
+  const t=tCorrido();clearInterval(tick);navigator.geolocation.clearWatch(run.watch);
+  try{run.wake&&run.wake.release()}catch(e){}
+  run.ativo=false;$('nav').style.display='';$('runLive').hidden=true;$('runSetup').hidden=false;$('pocket').classList.remove('on');
+  if(run.dist<100&&t<60){toast('Corrida muito curta, não salvei.');return}
+  const bpms=run.hrs.map(x=>x[1]);const fcMed=bpms.length?Math.round(bpms.reduce((a,b)=>a+b,0)/bpms.length):0;
+  const o={id:Date.now(),data:new Date(run.t0).toISOString(),tipo:run.tipo,semana:run.semana,tempo:Math.round(t),dist:Math.round(run.dist),fcMed,fcMax:bpms.length?Math.max(...bpms):0,splits:run.splits,teste:run.testeTempo||0,pts:run.pts.filter((p,i)=>i%2===0||i===run.pts.length-1),hrs:run.hrs.filter((p,i)=>i%3===0)};
+  o.kcal=Math.round((cfg.peso||70)*o.dist/1000);
+  await dbPut(o);
+  fala('Corrida salva. '+falaKm(o.dist/1000)+' em '+falaT(o.tempo)+'.');
+  toast('Corrida salva');renderHist();renderHoje();
+};
+function confirmar(t){return window.confirm?window.confirm(t):true}
+
+/* ================= historico e GPX ================= */
+async function renderHist(){
+  const l=(await dbAll()).sort((a,b)=>b.id-a.id);
+  $('histLista').innerHTML=l.length?l.slice(0,40).map(r=>{const d=new Date(r.data);return '<li><div class="row sp"><b>'+esc(d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}))+' · '+esc({intervalado:'Intervalado',longa:'Longa',leve:'Leve',livre:'Livre',importada:'Importada'}[r.tipo]||r.tipo)+'</b><span>'+fmtKm(r.dist)+' km</span></div><div class="dim" style="font-size:14px">'+fmtT(r.tempo)+' · ritmo '+fmtPace(r.dist>0?r.tempo/(r.dist/1000):0)+'/km'+(r.fcMed?' · FC média '+r.fcMed:'')+(r.teste?' · teste 5 km em '+fmtT(r.teste):'')+'</div><div class="row" style="margin-top:6px"><button data-gpx="'+r.id+'">Baixar GPX</button><button data-del="'+r.id+'">Apagar</button></div></li>'}).join(''):'<li class="dim">Nenhuma corrida ainda.</li>';
+}
+$('histLista').onclick=async e=>{
+  const g=e.target.dataset.gpx,d=e.target.dataset.del;
+  if(d&&confirmar('Apagar esta corrida?')){await dbDel(Number(d));renderHist();renderHoje()}
+  if(g){const r=(await dbAll()).find(x=>x.id===Number(g));if(r)baixar('corrida-'+r.data.slice(0,10)+'.gpx',gpx(r),'application/gpx+xml')}
+};
+function gpx(r){
+  const hrAt=t=>{let best=0,bd=1e9;for(const h of r.hrs||[]){const dd=Math.abs(h[0]-t);if(dd<bd){bd=dd;best=h[1]}}return bd<15000?best:0};
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Pista" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>Corrida '+r.data.slice(0,10)+'</name><type>running</type><trkseg>'+(r.pts||[]).map(p=>{const h=hrAt(p[2]);return '<trkpt lat="'+p[0]+'" lon="'+p[1]+'">'+(p[3]!=null?'<ele>'+p[3]+'</ele>':'')+'<time>'+new Date(p[2]).toISOString()+'</time>'+(h?'<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>'+h+'</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>':'')+'</trkpt>'}).join('')+'</trkseg></trk></gpx>';
+}
+function baixar(nome,txt,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+$('gpxIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const x=new DOMParser().parseFromString(await f.text(),'application/xml');
+    const tps=[...x.getElementsByTagName('trkpt'),...x.getElementsByTagName('rtept')];
+    const pts=tps.map(t=>{const tm=t.getElementsByTagName('time')[0];const el=t.getElementsByTagName('ele')[0];return [Number(t.getAttribute('lat')),Number(t.getAttribute('lon')),tm?Date.parse(tm.textContent):0,el?Number(el.textContent):null]}).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+    if(pts.length<2)throw new Error('sem pontos');
+    let d=0;for(let i=1;i<pts.length;i++)d+=hav(pts[i-1],pts[i]);
+    const hrs=[];for(const t of tps){const h=t.getElementsByTagNameNS('*','hr')[0];const tm=t.getElementsByTagName('time')[0];if(h&&tm)hrs.push([Date.parse(tm.textContent),Number(h.textContent)])}
+    const t0=pts[0][2]||Date.now(),t1=pts[pts.length-1][2]||t0;
+    const b=hrs.map(h=>h[1]);
+    await dbPut({id:Date.now(),data:new Date(t0).toISOString(),tipo:'importada',tempo:Math.round((t1-t0)/1000),dist:Math.round(d),fcMed:b.length?Math.round(b.reduce((a,c)=>a+c,0)/b.length):0,fcMax:b.length?Math.max(...b):0,splits:[],pts,hrs});
+    toast('Arquivo importado: '+fmtKm(d)+' km');renderHist();renderHoje();
+  }catch(err){toast('Não consegui ler esse arquivo GPX.')}
+  e.target.value='';
+};
+
+/* ================= musculacao ================= */
+let treinos=load('treinos',[]);   /* {data,nome,series:{ex:[{kg,reps}]}} */
+let cargas=load('cargas',{});     /* ex -> {kg, subir} */
+let atual=load('treinoAtual',null);
+function topoReps(r){const m=String(r).match(/(\d+)\D*$/);return m?Number(m[1]):12}
+function renderTreino(){
+  const nome=$('trSel').value;const lista=EXS[nome]||[];
+  if(!atual||atual.nome!==nome||atual.data!==hojeISO())atual={nome,data:hojeISO(),series:{}};
+  $('trLista').innerHTML=lista.map(([ex,s,r,desc],i)=>{
+    const c=cargas[ex]||{},feitas=atual.series[ex]||[];
+    return '<div class="ex"><div class="row sp"><h3>'+esc(ex)+'</h3><span class="dim">'+s+' x '+esc(r)+'</span></div>'+
+    '<div class="dim" style="font-size:14px">Descanso '+desc+' s'+(c.kg?' · última carga '+num(c.kg,1).replace(',0','')+' kg':'')+'</div>'+
+    (c.subir?'<p style="color:var(--ok);font-size:14px;margin:4px 0">Você fez o topo das repetições na última vez. Suba um pouco a carga hoje.</p>':'')+
+    '<div class="grid2" style="margin-top:6px"><div><label for="kg'+i+'">Carga (kg)</label><input id="kg'+i+'" type="number" step="0.5" inputmode="decimal" value="'+(c.kg||'')+'"></div><div><label for="rp'+i+'">Repetições</label><input id="rp'+i+'" type="number" inputmode="numeric" value="'+topoReps(r)+'"></div></div>'+
+    '<div class="sets">'+Array.from({length:s},(_,k)=>'<button data-ex="'+i+'" data-k="'+k+'" class="'+(feitas[k]?'done':'')+'">'+(feitas[k]?feitas[k].reps+'x '+num(feitas[k].kg||0,1).replace(',0',''):'Série '+(k+1))+'</button>').join('')+'</div></div>';
+  }).join('');
+}
+$('trLista').onclick=e=>{
+  const b=e.target.closest('button[data-ex]');if(!b)return;
+  const i=Number(b.dataset.ex),k=Number(b.dataset.k),[ex,,,desc]=EXS[$('trSel').value][i];
+  atual.series[ex]=atual.series[ex]||[];
+  if(atual.series[ex][k]){atual.series[ex][k]=null}else{atual.series[ex][k]={kg:Number($('kg'+i).value)||0,reps:Number($('rp'+i).value)||0};descanso(desc)}
+  save('treinoAtual',atual);renderTreino();
+};
+let restFim=0,restT=null;
+function descanso(s){
+  restFim=Date.now()+s*1000;$('restBox').hidden=false;clearInterval(restT);
+  restT=setInterval(()=>{const r=(restFim-Date.now())/1000;$('restT').textContent=fmtT(r);if(r<=0){clearInterval(restT);$('restBox').hidden=true;bip(1000,.3);fala('Descanso acabou. Próxima série.',[300,100,300])}},250);
+}
+$('restMais').onclick=()=>restFim+=15000;$('restMenos').onclick=()=>restFim-=15000;$('restFim').onclick=()=>restFim=Date.now();
+let prT=null;
+$('prBtn').onclick=()=>{
+  try{actx=actx||new AudioContext();actx.resume()}catch(e){}
+  let fim=Date.now()+40000;clearInterval(prT);fala('Prancha. Valendo.');
+  prT=setInterval(()=>{const r=(fim-Date.now())/1000;$('prT').textContent=fmtT(r);if(r<=0){clearInterval(prT);$('prT').textContent='0:40';bip(1000,.4);fala('Acabou a prancha.')}},250);
+};
+$('trFim').onclick=()=>{
+  const nome=$('trSel').value,lista=EXS[nome];let n=0;
+  for(const [ex,s,r] of lista){const f=(atual.series[ex]||[]).filter(Boolean);n+=f.length;if(f.length){const kg=Math.max(...f.map(x=>x.kg));cargas[ex]={kg,subir:f.length>=s&&f.every(x=>x.reps>=topoReps(r))}}}
+  if(!n){toast('Marque ao menos uma série antes de concluir.');return}
+  treinos.push({data:hojeISO(),nome,series:n});save('treinos',treinos);save('cargas',cargas);atual=null;save('treinoAtual',null);
+  fala('Treino concluído. Bom trabalho.');toast('Treino salvo: '+n+' séries');renderTreino();renderHoje();
+};
+$('trSel').innerHTML=Object.keys(EXS).map(k=>'<option>'+esc(k)+'</option>').join('');
+$('trSel').onchange=renderTreino;
+
+/* ================= dieta ================= */
+function renderDieta(){
+  const n=numeros(),ok=temDados();$('dtKcal').textContent=ok?n.meta.toLocaleString('pt-BR'):'--';$('dtProt').textContent=ok?n.prot:'--';$('dtAgua').textContent=ok?num(n.agua,1):'--';
+  const feito=load('ref.'+hojeISO(),[]);
+  $('refLista').innerHTML=REFEICOES.map(([r,p,ex,tr],i)=>'<div class="ex"><label class="check" style="color:var(--ink);margin:0"><input type="checkbox" data-ref="'+i+'"'+(feito[i]?' checked':'')+'><b>'+esc(r)+'</b><span class="dim" style="margin-left:auto">'+(ok?Math.round(n.meta*p/10)*10+' kcal':'')+'</span></label><p style="font-size:15px">'+esc(ex)+'</p><p class="dim" style="font-size:14px">Trocas: '+esc(tr)+'</p></div>').join('');
+  const copos=load('agua.'+hojeISO(),0),meta=Math.ceil(n.agua*4)||10;
+  $('aguaTxt').textContent=copos+' de '+meta+' copos';$('aguaBar').style.width=Math.min(100,copos/meta*100)+'%';
+}
+$('refLista').onchange=e=>{const i=e.target.dataset.ref;if(i==null)return;const f=load('ref.'+hojeISO(),[]);f[i]=e.target.checked;save('ref.'+hojeISO(),f);renderHoje()};
+$('aguaMais').onclick=()=>{save('agua.'+hojeISO(),load('agua.'+hojeISO(),0)+1);renderDieta();renderHoje()};
+$('aguaMenos').onclick=()=>{save('agua.'+hojeISO(),Math.max(0,load('agua.'+hojeISO(),0)-1));renderDieta();renderHoje()};
+$('pratoLista').innerHTML=PRATO.map(p=>'<li><b>'+esc(p[0])+':</b> '+esc(p[1])+'<div class="dim" style="font-size:14px">'+esc(p[2])+'</div></li>').join('');
+$('dicasLista').innerHTML=DICAS.map(d=>'<li>'+esc(d)+'</li>').join('');
+
+/* ================= progresso ================= */
+let pesos=load('pesos',[]);
+function linha(svg,vals,labels,cor,unid){
+  if(vals.length<1){svg.innerHTML='<text x="150" y="85" text-anchor="middle" fill="#9aa4b2" font-size="12">Sem dados ainda</text>';return}
+  const mn=Math.min(...vals),mx=Math.max(...vals),r=mx-mn||1,W=300,H=160,px=i=>vals.length<2?W/2:20+i*(W-40)/(vals.length-1),py=v=>H-28-(v-mn)/r*(H-56);
+  svg.innerHTML='<path d="'+vals.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join('')+'" fill="none" stroke="'+cor+'" stroke-width="3"/>'+vals.map((v,i)=>'<circle cx="'+px(i)+'" cy="'+py(v)+'" r="4" fill="'+cor+'"/>'+(i===0||i===vals.length-1?'<text x="'+px(i)+'" y="'+(py(v)-10)+'" text-anchor="middle" fill="#f2f4f7" font-size="12">'+num(v,1)+unid+'</text>':'')).join('')+'<text x="20" y="154" fill="#9aa4b2" font-size="11">'+esc(labels[0])+'</text><text x="280" y="154" text-anchor="end" fill="#9aa4b2" font-size="11">'+esc(labels[labels.length-1])+'</text>';
+}
+function barras(svg,vals,labels){
+  const mx=Math.max(1,...vals),W=300,H=160,bw=(W-20)/vals.length;
+  svg.innerHTML=vals.map((v,i)=>{const h=v/mx*(H-50);return '<rect x="'+(10+i*bw+3)+'" y="'+(H-26-h)+'" width="'+(bw-6)+'" height="'+h+'" rx="3" fill="#4cc3ff"/>'+(v?'<text x="'+(10+i*bw+bw/2)+'" y="'+(H-30-h)+'" text-anchor="middle" fill="#f2f4f7" font-size="10">'+num(v,1)+'</text>':'')+'<text x="'+(10+i*bw+bw/2)+'" y="154" text-anchor="middle" fill="#9aa4b2" font-size="10">'+esc(labels[i])+'</text>'}).join('');
+}
+async function renderProg(){
+  pesos.sort((a,b)=>a.data<b.data?-1:1);
+  const kg=pesos.filter(p=>p.kg),cm=pesos.filter(p=>p.cm);
+  $('pgPerdido').textContent=kg.length>1?num(kg[0].kg-kg[kg.length-1].kg,1):'--';
+  $('pgCintura').textContent=cm.length>1?num(cm[0].cm-cm[cm.length-1].cm,1):'--';
+  linha($('pgPeso'),kg.map(p=>p.kg),kg.map(p=>p.data.slice(8,10)+'/'+p.data.slice(5,7)),'#ff5a36',' kg');
+  const rs=await dbAll(),ini=parseISO(cfg.inicio),v=[],lb=[];
+  const sem=Math.max(1,semanaPlano());const n0=Math.max(1,sem-7);
+  for(let s=n0;s<=Math.max(sem,n0+5)&&s<=12;s++){const a=new Date(ini.getTime()+(s-1)*7*864e5),b=new Date(a.getTime()+7*864e5);v.push(rs.filter(r=>{const d=new Date(r.data);return d>=a&&d<b}).reduce((x,r)=>x+r.dist,0)/1000);lb.push('S'+s)}
+  barras($('pgKm'),v,lb);
+  $('pgLista').innerHTML=pesos.length?pesos.slice().reverse().map((p,i)=>'<li><div class="row sp"><b>'+esc(parseISO(p.data).toLocaleDateString('pt-BR'))+'</b><span>'+(p.kg?num(p.kg,1)+' kg':'')+(p.cm?' · '+num(p.cm,1)+' cm':'')+'</span></div>'+(p.passos||p.senti?'<div class="dim" style="font-size:14px">'+(p.passos?esc(p.passos)+' passos':'')+(p.senti?' · '+esc(p.senti):'')+'</div>':'')+'<button data-pdel="'+esc(p.data)+'" style="margin-top:6px">Apagar</button></li>').join(''):'<li class="dim">Primeiro registro: segunda, '+esc(parseISO(cfg.inicio).toLocaleDateString('pt-BR'))+'.</li>';
+}
+$('pgData').value=hojeISO();
+$('pgSalvar').onclick=()=>{
+  const p={data:$('pgData').value||hojeISO(),kg:Number($('pgKg').value)||0,cm:Number($('pgCm').value)||0,passos:Number($('pgPassos').value)||0,senti:$('pgSenti').value.trim()};
+  if(!p.kg&&!p.cm){toast('Preencha o peso ou a cintura.');return}
+  pesos=pesos.filter(x=>x.data!==p.data);pesos.push(p);save('pesos',pesos);
+  if(p.kg){cfg.peso=p.kg;save('cfg',cfg);preencheCfg()}
+  ['pgKg','pgCm','pgPassos','pgSenti'].forEach(i=>$(i).value='');toast('Registro salvo');renderProg();renderDieta();
+};
+$('pgLista').onclick=e=>{const d=e.target.dataset.pdel;if(d&&confirmar('Apagar este registro?')){pesos=pesos.filter(x=>x.data!==d);save('pesos',pesos);renderProg()}};
+
+/* ================= ajustes ================= */
+function preencheCfg(){
+  $('cfIdade').value=cfg.idade||'';$('cfSexo').value=cfg.sexo;$('cfPeso').value=cfg.peso||'';$('cfAltura').value=cfg.altura||'';$('cfAtiv').value=cfg.ativ;$('cfMeta').value=cfg.meta||'';$('cfInicio').value=cfg.inicio;$('cfFcMax').value=cfg.fcmax||'';$('cfVoz').checked=cfg.voz;$('cfVib').checked=cfg.vib;
+  const f=fcMax();$('cfFcMax').placeholder=f;
+  $('cfFcInfo').textContent='Usando '+f+' bpm'+(cfg.fcmax?'':' (estimativa pela idade)')+'. Zona 2, a leve: '+Math.round(f*.6)+' a '+Math.round(f*.7)+' bpm. Se souber sua FC máxima real, coloque aqui.';
+  const n=numeros();$('cfNums').textContent=!temDados()?'Preencha idade, peso e altura para calcular suas calorias.':'Gasto em repouso '+n.rep+' kcal, gasto total '+n.tot+' kcal, meta '+n.meta+' kcal e '+n.prot+' g de proteína por dia.';
+}
+$('cfSalvar').onclick=()=>{
+  cfg={idade:Number($('cfIdade').value)||cfg.idade,sexo:$('cfSexo').value,peso:Number($('cfPeso').value)||cfg.peso,altura:Number($('cfAltura').value)||cfg.altura,ativ:$('cfAtiv').value,meta:Number($('cfMeta').value)||0,inicio:$('cfInicio').value||cfg.inicio,fcmax:Number($('cfFcMax').value)||0,voz:$('cfVoz').checked,vib:$('cfVib').checked};
+  save('cfg',cfg);preencheCfg();renderTudo();toast('Ajustes salvos');
+};
+$('bkSair').onclick=async()=>{
+  const o={v:1,cfg,pesos,treinos,cargas,corridas:await dbAll(),extras:{}};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pista\.(agua|ref)\./.test(k))o.extras[k]=localStorage.getItem(k)}
+  baixar('pista-copia-'+hojeISO()+'.json',JSON.stringify(o),'application/json');
+};
+$('bkIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.v!==1)throw 0;
+    if(!confirmar('Restaurar a cópia? Os dados atuais deste celular serão substituídos.'))return;
+    cfg=Object.assign({},CFG_PAD,o.cfg);pesos=o.pesos||[];treinos=o.treinos||[];cargas=o.cargas||{};
+    save('cfg',cfg);save('pesos',pesos);save('treinos',treinos);save('cargas',cargas);
+    for(const k in o.extras||{})if(/^pista\.(agua|ref)\./.test(k))localStorage.setItem(k,o.extras[k]);
+    for(const r of o.corridas||[])await dbPut(r);
+    toast('Cópia restaurada');preencheCfg();renderTudo();
+  }catch(err){toast('Esse arquivo não é uma cópia do Pista.')}
+  e.target.value='';
+};
+
+/* ================= hoje ================= */
+async function renderHoje(){
+  const d=new Date(),i=diaIdx(d),dia=SEMANA[i],sem=semanaPlano(d),w=PLANO[Math.max(0,sem-1)];
+  $('hojeData').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+(sem?' · semana '+sem+' de 12':' · o plano começa em '+parseISO(cfg.inicio).toLocaleDateString('pt-BR'));
+  let det='';
+  if(dia[3]==='corrida'){
+    if(dia[4]==='intervalado')det=w[0]+'. Antes, 10 min leves; depois, 5 min leves.';
+    if(dia[4]==='longa')det=num(w[2],1).replace(',0','')+' km bem leve, na zona 2. Pode caminhar 1 min a cada 10.';
+    if(dia[4]==='leve')det=num(w[3],1).replace(',0','')+' km leve, ou descanso se estiver cansado.';
+  }else if(dia[3]==='forca')det=EXS[dia[4]].map(x=>x[0]).slice(0,3).join(', ')+' e mais '+(EXS[dia[4]].length-3)+' exercícios.';
+  else det='Dia de descanso. Caminhar leve ajuda na recuperação.';
+  $('hojeCard').innerHTML='<p class="dim">Hoje · '+esc(dia[2])+'</p><h1>'+esc(dia[1])+'</h1><p>'+esc(det)+'</p>'+(dia[3]!=='descanso'?'<button id="hojeIr" style="margin-top:8px;background:#fff;color:#c8361a">'+(dia[3]==='corrida'?'Ir para a corrida':'Abrir o treino')+'</button>':'');
+  const b=$('hojeIr');if(b)b.onclick=()=>{if(dia[3]==='corrida'){$('runTipo').value=dia[4];renderRunPlano();vai('corrida')}else{$('trSel').value=dia[4];renderTreino();vai('treino')}};
+  /* semana */
+  const seg=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);const fim=new Date(seg.getTime()+7*864e5);
+  const rs=(await dbAll()).filter(r=>{const x=new Date(r.data);return x>=seg&&x<fim});
+  const segISO=seg.getFullYear()+'-'+String(seg.getMonth()+1).padStart(2,'0')+'-'+String(seg.getDate()).padStart(2,'0');
+  const tr=treinos.filter(t=>t.data>=segISO);
+  $('kmSemana').textContent=num(rs.reduce((a,r)=>a+r.dist,0)/1000,1);$('treinosSemana').textContent=tr.length;
+  $('semanaLista').innerHTML=SEMANA.map((s,k)=>{const dd=new Date(seg.getTime()+k*864e5);const iso=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');const feito=s[3]==='corrida'?rs.some(r=>new Date(r.data).toDateString()===dd.toDateString()):s[3]==='forca'?tr.some(t=>t.data===iso):false;return '<li class="row sp"'+(k===i?' style="color:var(--acc)"':'')+'><span><b>'+esc(s[0])+'</b> · '+esc(s[1])+'</span><span>'+(feito?'✓':'')+'</span></li>'}).join('');
+  const n=numeros(),copos=load('agua.'+hojeISO(),0),ref=load('ref.'+hojeISO(),[]).filter(Boolean).length;
+  if(!temDados()){$('hojeDieta').innerHTML='<h3>Comece pelos seus dados</h3><p>Preencha idade, peso, altura e meta em Progresso, Ajustes. O app calcula suas calorias e proteína a partir deles.</p><button id="irAj" class="pri">Abrir os ajustes</button>';$('irAj').onclick=()=>{vai('prog');$('cfIdade').scrollIntoView({block:'center'})};return}
+  $('hojeDieta').innerHTML='<div class="row sp"><h3>Alimentação de hoje</h3><span class="dim">'+n.meta.toLocaleString('pt-BR')+' kcal · '+n.prot+' g proteína</span></div><p>'+ref+' de 5 refeições no plano · '+copos+' copos de água</p>';
+}
+function renderRunPlano(){
+  const sem=semanaPlano(),w=PLANO[Math.max(0,sem-1)],t=$('runTipo').value;
+  $('runWeekInfo').textContent=sem?'Semana '+sem+' de 12'+([4,8,12].includes(sem)?', semana mais leve':''):'O plano começa em '+parseISO(cfg.inicio).toLocaleDateString('pt-BR')+'. Até lá, use a semana 1.';
+  const f=fcMax(),z2=Math.round(f*.6)+' a '+Math.round(f*.7)+' bpm';
+  $('runPlano').innerHTML={
+    intervalado:'<h3>'+esc(w[0])+'</h3><p class="dim">10 min de aquecimento leve, a parte forte e 5 min de volta à calma. O coach avisa cada troca por voz, com bipes nos 3 últimos segundos.</p>',
+    longa:'<h3>'+num(w[2],1).replace(',0','')+' km, bem leve</h3><p class="dim">Fique na zona 2 ('+z2+'). Se a band estiver conectada, o coach avisa quando você passar disso. Pode caminhar 1 min a cada 10.</p>',
+    leve:'<h3>'+num(w[3],1).replace(',0','')+' km leves</h3><p class="dim">Ritmo de conversa, zona 2 ('+z2+'). Se estiver cansado, descanse.</p>',
+    livre:'<h3>Corrida livre</h3><p class="dim">Sem meta. O coach avisa a cada quilômetro.</p>'}[t];
+}
+$('runTipo').onchange=renderRunPlano;
+
+/* ================= navegacao ================= */
+function vai(v){document.querySelectorAll('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v));window.scrollTo(0,0);if(v==='prog')renderProg();if(v==='corrida')renderHist()}
+$('nav').onclick=e=>{const b=e.target.closest('button[data-go]');if(b)vai(b.dataset.go)};
+function renderTudo(){renderHoje();renderRunPlano();renderTreino();renderDieta();renderHist();renderProg()}
+preencheCfg();
+{const d=SEMANA[diaIdx()];if(d[3]==='forca')$('trSel').value=d[4];if(d[3]==='corrida')$('runTipo').value=d[4]}
+renderTudo();hrUI();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('beforeunload',e=>{if(run.ativo){e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body>
+</html>
