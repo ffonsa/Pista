@@ -91,6 +91,15 @@ svg.chart{width:100%;height:160px;display:block}
 <section data-v="corrida">
   <div id="runSetup">
     <h1>Corrida</h1>
+    <div class="card" id="runRec" hidden style="border:1px solid var(--acc)">
+      <h3>Corrida não terminada</h3>
+      <p id="runRecInfo"></p>
+      <div class="grid3">
+        <button class="pri" id="recCont">Continuar</button>
+        <button class="ok" id="recSalva">Salvar</button>
+        <button id="recDesc">Descartar</button>
+      </div>
+    </div>
     <p class="dim" id="runWeekInfo"></p>
     <label for="runTipo">Tipo de corrida</label>
     <select id="runTipo">
@@ -439,7 +448,7 @@ function onPos(pos){
 async function wakeOn(){try{if('wakeLock' in navigator){run.wake=await navigator.wakeLock.request('screen');run.wake.addEventListener('release',()=>{run.wake=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&run.ativo){wakeOn();if(run.sumiu){const s=(Date.now()-run.sumiu)/1000;if(s>15)$('lvAviso').hidden=false,$('lvAviso').textContent='O app ficou em segundo plano por '+fmtT(s)+'. Nesse trecho o GPS pode ter parado, e a distância foi ligada em linha reta.';}run.sumiu=0}
-  else if(run.ativo)run.sumiu=Date.now();
+  else if(run.ativo){run.sumiu=Date.now();guardaRascunho()}
 });
 
 function montaBlocos(tipo,sem){
@@ -521,6 +530,7 @@ function telaLive(){
   if(hr.on&&hr.bpm){$('lvHR').textContent=hr.bpm;const z=zona(hr.bpm);const e=$('liveZone');e.textContent='Zona '+z;e.className='pill z'+z}else{$('lvHR').textContent='--';$('liveZone').textContent='sem FC';$('liveZone').className='pill'}
   if(Date.now()-mapaT>5000){mapaT=Date.now();desenhaMapa($('lvMapa'),run.pts)}
   coachTempo();
+  if(Date.now()-rascT>5000)guardaRascunho();
 }
 $('btStart').onclick=async()=>{
   if(!navigator.geolocation){toast('Este navegador não dá acesso ao GPS.');return}
@@ -534,7 +544,7 @@ $('btStart').onclick=async()=>{
   run.watch=navigator.geolocation.watchPosition(onPos,e=>{$('lvAviso').hidden=false;$('lvAviso').textContent=e.code===1?'O GPS foi negado. Libere a localização para este site nas configurações do Chrome.':'Procurando sinal de GPS...'},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
   await wakeOn();
   if(run.blocos.length)iniciaBloco(0);else fala('Corrida iniciada.'+(run.alvoKm?' Meta de hoje: '+falaKm(run.alvoKm)+', bem leve.':''));
-  tick=setInterval(telaLive,500);telaLive();
+  tick=setInterval(telaLive,500);telaLive();guardaRascunho();
 };
 $('btPause').onclick=()=>{
   if(!run.pausa){run.pausa=true;run.pausaIni=Date.now();$('btPause').textContent='Continuar';fala('Pausado.')}
@@ -542,19 +552,59 @@ $('btPause').onclick=()=>{
 };
 $('btPocket').onclick=()=>$('pocket').classList.add('on');
 $('pocket').ondblclick=()=>$('pocket').classList.remove('on');
+/* rascunho: a corrida fica salva no aparelho enquanto acontece, para sobreviver se o Chrome fechar o app */
+const RASC='pista.rascunho';let rascT=0;
+function guardaRascunho(){
+  if(!run.ativo)return;
+  try{const o={};for(const k in run)if(k!=='watch'&&k!=='wake'&&k!=='sumiu')o[k]=run[k];o.salvoEm=Date.now();o.tAteAgora=tCorrido();localStorage.setItem(RASC,JSON.stringify(o));rascT=Date.now()}catch(e){}
+}
+function leRascunho(){try{const o=JSON.parse(localStorage.getItem(RASC)||'null');return o&&o.ativo&&o.t0?o:null}catch(e){return null}}
+function apagaRascunho(){try{localStorage.removeItem(RASC)}catch(e){}}
+window.addEventListener('pagehide',guardaRascunho);
+async function salvaCorrida(t){
+  const bpms=run.hrs.map(x=>x[1]);const fcMed=bpms.length?Math.round(bpms.reduce((a,b)=>a+b,0)/bpms.length):0;
+  const o={id:run.t0,data:new Date(run.t0).toISOString(),tipo:run.tipo,semana:run.semana,tempo:Math.round(t),dist:Math.round(run.dist),fcMed,fcMax:bpms.length?Math.max(...bpms):0,splits:run.splits,teste:run.testeTempo||0,pts:run.pts.filter((p,i)=>i%2===0||i===run.pts.length-1),hrs:run.hrs.filter((p,i)=>i%3===0)};
+  o.kcal=Math.round((cfg.peso||70)*o.dist/1000);
+  await dbPut(o);apagaRascunho();return o;
+}
 $('btStop').onclick=async()=>{
   if(!confirmar('Terminar e salvar a corrida?'))return;
   if(run.pausa){run.tPausado+=Date.now()-run.pausaIni;run.pausa=false}
   const t=tCorrido();clearInterval(tick);navigator.geolocation.clearWatch(run.watch);
   try{run.wake&&run.wake.release()}catch(e){}
   run.ativo=false;$('nav').style.display='';$('runLive').hidden=true;$('runSetup').hidden=false;$('pocket').classList.remove('on');
-  if(run.dist<100&&t<60){toast('Corrida muito curta, não salvei.');return}
-  const bpms=run.hrs.map(x=>x[1]);const fcMed=bpms.length?Math.round(bpms.reduce((a,b)=>a+b,0)/bpms.length):0;
-  const o={id:Date.now(),data:new Date(run.t0).toISOString(),tipo:run.tipo,semana:run.semana,tempo:Math.round(t),dist:Math.round(run.dist),fcMed,fcMax:bpms.length?Math.max(...bpms):0,splits:run.splits,teste:run.testeTempo||0,pts:run.pts.filter((p,i)=>i%2===0||i===run.pts.length-1),hrs:run.hrs.filter((p,i)=>i%3===0)};
-  o.kcal=Math.round((cfg.peso||70)*o.dist/1000);
-  await dbPut(o);
+  if(run.dist<100&&t<60){apagaRascunho();toast('Corrida muito curta, não salvei.');return}
+  const o=await salvaCorrida(t);
   fala('Corrida salva. '+falaKm(o.dist/1000)+' em '+falaT(o.tempo)+'.');
   toast('Corrida salva');renderHist();renderHoje();
+};
+function mostraRecuperacao(){
+  const r=leRascunho();$('runRec').hidden=!r;if(!r)return;
+  const quando=new Date(r.salvoEm).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'});
+  $('runRecInfo').textContent='O app foi fechado no meio da corrida. Ficou salvo até '+quando+': '+fmtKm(r.dist)+' km em '+fmtT(r.tAteAgora)+'. Você pode continuar de onde parou, salvar como está ou descartar.';
+}
+$('recSalva').onclick=async()=>{
+  const r=leRascunho();if(!r)return mostraRecuperacao();
+  Object.assign(run,r);run.ativo=false;
+  const o=await salvaCorrida(r.tAteAgora);
+  toast('Corrida salva: '+fmtKm(o.dist)+' km');mostraRecuperacao();renderHist();renderHoje();
+};
+$('recDesc').onclick=()=>{if(confirmar('Descartar a corrida não terminada?')){apagaRascunho();mostraRecuperacao()}};
+$('recCont').onclick=async()=>{
+  const r=leRascunho();if(!r)return mostraRecuperacao();
+  /* o tempo fora do app conta como pausa, e o GPS liga o trecho perdido em linha reta */
+  const fora=Date.now()-r.salvoEm;
+  Object.assign(run,r);delete run.salvoEm;delete run.tAteAgora;
+  if(run.pausa)run.pausaIni+=fora;else run.tPausado+=fora;
+  run.sumiu=0;
+  try{actx=actx||new AudioContext();actx.resume()}catch(e){}
+  $('runRec').hidden=true;$('runSetup').hidden=true;$('runLive').hidden=false;$('nav').style.display='none';
+  $('btPause').textContent=run.pausa?'Continuar':'Pausar';
+  $('lvAviso').hidden=false;$('lvAviso').textContent='Corrida recuperada. O tempo em que o app ficou fechado não contou.'+(hr.on?'':' Conecte a band de novo na tela anterior, se quiser a frequência cardíaca.');
+  run.watch=navigator.geolocation.watchPosition(onPos,e=>{$('lvAviso').hidden=false;$('lvAviso').textContent=e.code===1?'O GPS foi negado. Libere a localização para este site nas configurações do Chrome.':'Procurando sinal de GPS...'},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  await wakeOn();
+  fala('Corrida recuperada. '+falaKm(run.dist/1000)+' até agora.');
+  tick=setInterval(telaLive,500);telaLive();
 };
 function confirmar(t){return window.confirm?window.confirm(t):true}
 
@@ -755,6 +805,7 @@ function renderTudo(){renderHoje();renderRunPlano();renderTreino();renderDieta()
 preencheCfg();
 {const d=SEMANA[diaIdx()];if(d[3]==='forca')$('trSel').value=d[4];if(d[3]==='corrida')$('runTipo').value=d[4]}
 renderTudo();hrUI();
+if(leRascunho()){mostraRecuperacao();vai('corrida')}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('beforeunload',e=>{if(run.ativo){e.preventDefault();e.returnValue=''}});
 }
