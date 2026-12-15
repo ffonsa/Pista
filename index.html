@@ -53,6 +53,12 @@ nav button.on{color:var(--acc)}
 ul.clean{list-style:none;padding:0;margin:0}
 ul.clean li{padding:10px 0;border-bottom:1px solid var(--line)}
 ul.clean li:last-child{border:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-height:36px;padding:6px 12px;font-size:14px;border-radius:99px}
+.chips button.on{background:var(--acc);color:#fff}
+.porc{list-style:none;padding:0;margin:6px 0;font-size:15px}
+.porc li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.porc li span:last-child{text-align:right;white-space:nowrap}
 .ex{background:var(--card);border-radius:14px;padding:12px 14px;margin:8px 0}
 .sets{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .sets button{min-width:56px;padding:6px 10px;font-size:14px}
@@ -197,7 +203,17 @@ svg.chart{width:100%;height:160px;display:block}
     <div class="row" style="margin-top:8px"><button id="aguaMais">+1 copo (250 ml)</button><button id="aguaMenos">-1</button></div>
   </div>
   <h2>Refeições de hoje</h2>
+  <p class="dim" style="font-size:14px" id="refInfo">Pesos aproximados dos alimentos já prontos. Escolha a opção de cada refeição. Salada e legumes podem ser à vontade.</p>
   <div id="refLista"></div>
+  <h2>Foto do prato</h2>
+  <div class="card">
+    <p style="font-size:15px">Tire uma foto do prato e mande para o Claude estimar os alimentos, os pesos e as calorias.</p>
+    <label class="btn" for="fotoIn" style="display:flex;align-items:center;justify-content:center;background:var(--acc);color:#fff">Tirar foto do prato</label>
+    <input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
+    <img id="fotoPrev" alt="Foto do prato" style="display:none;width:100%;border-radius:12px;margin-top:10px">
+    <button class="sky" id="fotoEnvia" style="display:none;width:100%;margin-top:8px">Enviar ao Claude</button>
+    <p class="dim" id="fotoDica" style="font-size:14px"></p>
+  </div>
   <h2>Montando o prato</h2>
   <div class="card"><ul class="clean" id="pratoLista"></ul></div>
   <h2>Dicas</h2>
@@ -326,14 +342,35 @@ const PLANO=[
  ['8 x 2 min forte + 1 min trote',F(8,2,1),10,6],
  ['Teste: 5 km no melhor ritmo que aguentar com controle','teste5',6,4]
 ];
+/* porções: [alimento, gramas, medida caseira, kcal, proteína g, escala com a meta (carboidrato)] - valores aproximados, alimentos prontos */
+const SAL=['Salada e legumes',150,'metade do prato, à vontade',30,2,0],AZ=['Azeite',4,'1 colher de chá',36,0,0],ARR=g=>['Arroz',g,(g/25)+' colheres de sopa',Math.round(g*1.28),+(g*.025).toFixed(1),1],FEI=['Feijão',100,'1 concha média',76,4.8,1],FRU=['Fruta',100,'1 média (banana, maçã, mamão)',70,1,1],CAF=['Café com leite desnatado',100,'meia xícara de leite, sem açúcar',35,3.4,0];
 const REFEICOES=[
- ['Café da manhã',.25,'2 ovos mexidos com 1 pão francês, café sem açúcar e 1 fruta','Iogurte natural com aveia e banana; tapioca com queijo branco'],
- ['Lanche da manhã',.10,'1 fruta e um punhado pequeno de castanhas','Iogurte natural; 1 fatia de queijo minas'],
- ['Almoço',.30,'Prato montado: salada, arroz e feijão, frango grelhado ou carne moída magra','Ovos ou carne de sol magra no lugar do frango; mandioca ou batata no lugar do arroz'],
- ['Lanche da tarde',.10,'Iogurte natural com 1 fruta','Sanduíche de pão integral com ovo ou frango desfiado; vitamina de fruta com leite, sem açúcar'],
- ['Jantar',.25,'Omelete de 2 ou 3 ovos com legumes e salada','Wrap integral com frango desfiado e salada; sobra do almoço com menos arroz']
+ ['Café da manhã',.25,[
+   ['Ovos e pão',[['Ovos mexidos',100,'2 ovos',146,13,0],['Pão francês',50,'1 unidade',150,4,1],['Queijo minas frescal',30,'1 fatia média',79,5,0],FRU,CAF]],
+   ['Tapioca',[['Goma de tapioca',50,'3 colheres de sopa',170,0,1],['Ovos (recheio)',100,'2 ovos',146,13,0],['Queijo minas frescal',30,'1 fatia média',79,5,0],FRU,CAF]],
+   ['Iogurte e aveia',[['Iogurte natural',170,'1 pote',105,7,0],['Aveia em flocos',30,'3 colheres de sopa',118,4.2,1],['Pasta de amendoim',15,'1 colher de sopa',90,4,0],['Ovo cozido',50,'1 ovo',73,6.5,0],FRU]]]],
+ ['Lanche da manhã',.10,[
+   ['Fruta e castanhas',[FRU,['Castanhas',15,'3 do Pará ou 10 de caju',90,2.5,0]]],
+   ['Iogurte e fruta',[['Iogurte natural',170,'1 pote',105,7,0],FRU]],
+   ['Queijo e fruta',[['Queijo minas frescal',60,'2 fatias médias',158,10,0],FRU]]]],
+ ['Almoço',.30,[
+   ['Frango',[SAL,AZ,ARR(150),FEI,['Frango grelhado (peito)',150,'1 filé grande, palma da mão e grosso',239,48,0]]],
+   ['Carne',[SAL,AZ,ARR(150),FEI,['Carne magra grelhada (patinho, alcatra)',120,'1 bife médio',263,43,0]]],
+   ['Carne moída',[SAL,AZ,ARR(150),FEI,['Carne moída magra refogada',130,'5 colheres de sopa',275,35,0]]],
+   ['Peixe',[SAL,AZ,ARR(150),FEI,['Peixe grelhado (tilápia, merluza)',180,'1 filé grande ou 2 pequenos',230,47,0]]],
+   ['Ovos',[SAL,AZ,ARR(150),FEI,['Ovos cozidos ou mexidos',150,'3 ovos',219,20,0]]]]],
+ ['Lanche da tarde',.10,[
+   ['Iogurte e fruta',[['Iogurte natural',170,'1 pote',105,7,0],FRU]],
+   ['Sanduíche de frango',[['Pão integral',50,'2 fatias',125,6,1],['Frango desfiado',50,'2 colheres de sopa cheias',80,16,0],['Folhas e tomate',30,'à vontade',5,0,0]]],
+   ['Vitamina',[['Leite desnatado',200,'1 copo',70,6.8,0],['Banana',80,'1 média',72,1,1],['Aveia em flocos',15,'1 colher de sopa cheia',59,2,1]]]]],
+ ['Jantar',.25,[
+   ['Frango',[SAL,AZ,ARR(100),FEI,['Frango grelhado (peito)',120,'1 filé médio',191,38,0]]],
+   ['Carne',[SAL,AZ,ARR(100),FEI,['Carne magra grelhada (patinho, alcatra)',100,'1 bife pequeno',219,36,0]]],
+   ['Peixe',[SAL,AZ,ARR(100),FEI,['Peixe grelhado (tilápia, merluza)',150,'1 filé grande',192,39,0]]],
+   ['Omelete',[['Omelete de ovos',150,'3 ovos',219,20,0],['Legumes no omelete',100,'tomate, cebola, abobrinha',30,1.5,0],AZ,['Batata-doce cozida',150,'1 média',116,1.9,1],SAL]],
+   ['Wrap prático',[['Wrap ou rap integral',40,'1 unidade',120,4,1],['Frango desfiado',100,'4 colheres de sopa cheias',159,32,0],['Queijo minas frescal',30,'1 fatia média',79,5,0],SAL]]]]
 ];
-const PRATO=[['Salada e legumes','Metade do prato','Alface, tomate, couve, abobrinha, chuchu, quiabo, cenoura, pepino'],['Proteína','1/4 do prato (palma da mão)','Frango, carne magra, carne moída magra, ovos, carne de sol magra'],['Carboidrato','1/4 do prato (um punho fechado)','Arroz, mandioca, batata, inhame, macarrão'],['Feijão','1 concha','Feijão, lentilha, grão-de-bico'],['Gordura','1 colher de chá','Azeite na salada; castanhas em pequena quantidade']];
+const PRATO=[['Salada e legumes','Metade do prato, pelo menos 150 g','Alface, tomate, couve, abobrinha, chuchu, quiabo, cenoura, pepino'],['Proteína','1/4 do prato: 120 a 150 g de carne, frango ou ovos (3 ovos), ou 150 a 180 g de peixe','Do tamanho e da grossura da palma da mão'],['Carboidrato','1/4 do prato: 100 a 150 g (4 a 6 colheres de sopa de arroz)','Ou mandioca, batata, inhame ou macarrão no mesmo peso'],['Feijão','1 concha média, cerca de 100 g','Feijão, lentilha, grão-de-bico'],['Gordura','1 colher de chá de azeite','Na salada; castanhas em pequena quantidade']];
 const DICAS=['Beba água, café e chá sem açúcar. Refrigerante, suco adoçado e bebida alcoólica atrasam a perda de peso.','Frituras, doces e salgados ficam para ocasiões, não para o dia a dia.','Coma devagar e pare quando estiver satisfeito, não cheio. Uma refeição fora do plano não estraga a semana.','Para ganhar tempo: cozinhe frango, carne moída, arroz e feijão para 3 dias de uma vez e deixe salada lavada na geladeira.','Para porções exatas e um plano ajustado aos seus exames, procure um nutricionista.'];
 
 /* ================= utilidades ================= */
@@ -715,10 +752,25 @@ $('trSel').onchange=renderTreino;
 function renderDieta(){
   const n=numeros(),ok=temDados();$('dtKcal').textContent=ok?n.meta.toLocaleString('pt-BR'):'--';$('dtProt').textContent=ok?n.prot:'--';$('dtAgua').textContent=ok?num(n.agua,1):'--';
   const feito=load('ref.'+hojeISO(),[]);
-  $('refLista').innerHTML=REFEICOES.map(([r,p,ex,tr],i)=>'<div class="ex"><label class="check" style="color:var(--ink);margin:0"><input type="checkbox" data-ref="'+i+'"'+(feito[i]?' checked':'')+'><b>'+esc(r)+'</b><span class="dim" style="margin-left:auto">'+(ok?Math.round(n.meta*p/10)*10+' kcal':'')+'</span></label><p style="font-size:15px">'+esc(ex)+'</p><p class="dim" style="font-size:14px">Trocas: '+esc(tr)+'</p></div>').join('');
+  const f=ok?Math.min(1.3,Math.max(.75,n.meta/2050)):1,opc=load('opcoes',{});
+  $('refInfo').textContent='Pesos aproximados dos alimentos já prontos'+(f!==1?', ajustados para a sua meta de '+n.meta.toLocaleString('pt-BR')+' kcal':'')+'. Escolha a opção de cada refeição. Salada e legumes podem ser à vontade.';
+  $('refLista').innerHTML=REFEICOES.map(([r,p,ops],i)=>{
+    const k=Math.min(ops.length-1,opc[i]||0),itens=ops[k][1].map(([nm,g,med,kc,pr,c])=>{const m=c?f:1,gg=c?Math.round(g*m/10)*10:g;return {nm,gg,med:c&&Math.abs(m-1)>.1?'':med,kc:kc*(c?gg/g:1),pr:pr*(c?gg/g:1)}});
+    const tk=itens.reduce((a,x)=>a+x.kc,0),tp=itens.reduce((a,x)=>a+x.pr,0);
+    return '<div class="ex"><label class="check" style="color:var(--ink);margin:0"><input type="checkbox" data-ref="'+i+'"'+(feito[i]?' checked':'')+'><b>'+esc(r)+'</b><span class="dim" style="margin-left:auto">'+(ok?'meta '+Math.round(n.meta*p/10)*10+' kcal':'')+'</span></label>'
+     +'<div class="chips">'+ops.map((o,j)=>'<button data-ri="'+i+'" data-op="'+j+'"'+(j===k?' class="on"':'')+'>'+esc(o[0])+'</button>').join('')+'</div>'
+     +'<ul class="porc">'+itens.map(x=>'<li><span>'+esc(x.nm)+(x.med?'<span class="dim" style="display:block;font-size:13px">'+esc(x.med)+'</span>':'')+'</span><span><b>'+x.gg+' g</b></span></li>').join('')+'</ul>'
+     +'<p class="dim" style="font-size:14px;margin:0">Cerca de '+Math.round(tk/10)*10+' kcal e '+Math.round(tp)+' g de proteína</p></div>'}).join('');
   const copos=load('agua.'+hojeISO(),0),meta=Math.ceil(n.agua*4)||10;
   $('aguaTxt').textContent=copos+' de '+meta+' copos';$('aguaBar').style.width=Math.min(100,copos/meta*100)+'%';
 }
+$('refLista').onclick=e=>{const b=e.target.closest('button[data-op]');if(!b)return;const o=load('opcoes',{});o[b.dataset.ri]=Number(b.dataset.op);save('opcoes',o);renderDieta()};
+let fotoArq=null;
+$('fotoIn').onchange=()=>{const fl=$('fotoIn').files[0];if(!fl)return;fotoArq=fl;const im=$('fotoPrev');im.src=URL.createObjectURL(fl);im.style.display='block';
+  const pode=navigator.canShare&&navigator.canShare({files:[fl]});$('fotoEnvia').style.display=pode?'block':'none';
+  $('fotoDica').textContent=pode?'Na lista que abrir, escolha o app do Claude e mande na conversa de emagrecimento e treino.':'Este celular não deixa o app compartilhar a foto. Salve a foto e mande na conversa com o Claude.'};
+$('fotoEnvia').onclick=async()=>{if(!fotoArq)return;const n=numeros();
+  try{await navigator.share({files:[fotoArq],text:'Estime os alimentos deste prato, o peso aproximado de cada um, as calorias e a proteína.'+(temDados()?' Minha meta é '+n.meta+' kcal e '+n.prot+' g de proteína por dia.':'')})}catch(e){if(e.name!=='AbortError')toast('Não consegui compartilhar a foto: '+e.message)}};
 $('refLista').onchange=e=>{const i=e.target.dataset.ref;if(i==null)return;const f=load('ref.'+hojeISO(),[]);f[i]=e.target.checked;save('ref.'+hojeISO(),f);renderHoje()};
 $('aguaMais').onclick=()=>{save('agua.'+hojeISO(),load('agua.'+hojeISO(),0)+1);renderDieta();renderHoje()};
 $('aguaMenos').onclick=()=>{save('agua.'+hojeISO(),Math.max(0,load('agua.'+hojeISO(),0)-1));renderDieta();renderHoje()};
@@ -771,7 +823,7 @@ $('cfSalvar').onclick=()=>{
 };
 $('bkSair').onclick=async()=>{
   const o={v:1,cfg,pesos,treinos,cargas,corridas:await dbAll(),extras:{}};
-  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pista\.(agua|ref|troca)\.|^pista\.semana$/.test(k))o.extras[k]=localStorage.getItem(k)}
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pista\.(agua|ref|troca)\.|^pista\.(semana|opcoes)$/.test(k))o.extras[k]=localStorage.getItem(k)}
   baixar('pista-copia-'+hojeISO()+'.json',JSON.stringify(o),'application/json');
 };
 $('bkIn').onchange=async e=>{
@@ -780,7 +832,7 @@ $('bkIn').onchange=async e=>{
     if(!confirmar('Restaurar a cópia? Os dados atuais deste celular serão substituídos.'))return;
     cfg=Object.assign({},CFG_PAD,o.cfg);pesos=o.pesos||[];treinos=o.treinos||[];cargas=o.cargas||{};
     save('cfg',cfg);save('pesos',pesos);save('treinos',treinos);save('cargas',cargas);
-    for(const k in o.extras||{})if(/^pista\.(agua|ref|troca)\.|^pista\.semana$/.test(k))localStorage.setItem(k,o.extras[k]);
+    for(const k in o.extras||{})if(/^pista\.(agua|ref|troca)\.|^pista\.(semana|opcoes)$/.test(k))localStorage.setItem(k,o.extras[k]);
     for(const r of o.corridas||[])await dbPut(r);
     toast('Cópia restaurada');preencheCfg();renderTudo();
   }catch(err){toast('Esse arquivo não é uma cópia do Pista.')}
