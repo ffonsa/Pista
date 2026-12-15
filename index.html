@@ -759,7 +759,7 @@ function renderDieta(){
     const tk=itens.reduce((a,x)=>a+x.kc,0),tp=itens.reduce((a,x)=>a+x.pr,0);
     return '<div class="ex"><label class="check" style="color:var(--ink);margin:0"><input type="checkbox" data-ref="'+i+'"'+(feito[i]?' checked':'')+'><b>'+esc(r)+'</b><span class="dim" style="margin-left:auto">'+(ok?'meta '+Math.round(n.meta*p/10)*10+' kcal':'')+'</span></label>'
      +'<div class="chips">'+ops.map((o,j)=>'<button data-ri="'+i+'" data-op="'+j+'"'+(j===k?' class="on"':'')+'>'+esc(o[0])+'</button>').join('')+'</div>'
-     +'<ul class="porc">'+itens.map(x=>'<li><span>'+esc(x.nm)+(x.med?'<span class="dim" style="display:block;font-size:13px">'+esc(x.med)+'</span>':'')+'</span><span><b>'+x.gg+' g</b></span></li>').join('')+'</ul>'
+     +'<ul class="porc">'+itens.map(x=>'<li><span>'+esc(x.nm)+(x.med?'<span class="dim" style="display:block;font-size:13px">'+esc(x.med)+'</span>':'')+'</span><span><b>'+x.gg+(/leite/i.test(x.nm)?' ml':' g')+'</b></span></li>').join('')+'</ul>'
      +'<p class="dim" style="font-size:14px;margin:0">Cerca de '+Math.round(tk/10)*10+' kcal e '+Math.round(tp)+' g de proteína</p></div>'}).join('');
   const copos=load('agua.'+hojeISO(),0),meta=Math.ceil(n.agua*4)||10;
   $('aguaTxt').textContent=copos+' de '+meta+' copos';$('aguaBar').style.width=Math.min(100,copos/meta*100)+'%';
