@@ -83,8 +83,16 @@ svg.chart{width:100%;height:160px;display:block}
     <div class="card stat"><b id="treinosSemana">0</b><span>treinos de força na semana</span></div>
   </div>
   <div class="card" id="hojeDieta"></div>
-  <h2>Semana-tipo</h2>
+  <h2>Esta semana</h2>
+  <p class="dim" style="font-size:14px">Mudou a rotina? Troque o treino de qualquer dia desta semana. Vale só para aquele dia.</p>
   <div class="card"><ul class="clean" id="semanaLista"></ul></div>
+  <button id="semEditBt" style="width:100%">Mudar a semana-tipo</button>
+  <div class="card" id="semEdit" hidden>
+    <h3>Sua semana-tipo</h3>
+    <p class="dim" style="font-size:14px">Escolha o que fazer em cada dia da semana. Vale para todas as semanas.</p>
+    <div id="semEditLista"></div>
+    <div class="grid2" style="margin-top:10px"><button class="pri" id="semSalvar">Salvar a semana</button><button id="semPadrao">Voltar ao original</button></div>
+  </div>
 </section>
 
 <!-- CORRIDA -->
@@ -280,6 +288,23 @@ const SEMANA=[
  ['Sábado','Corrida longa, bem leve','50 a 70 min','corrida','longa'],
  ['Domingo','Descanso','—','descanso','']
 ];
+const DIAS=SEMANA.map(x=>x[0]);
+const ATIV={
+ perna:['Perna','50 a 60 min','forca','Perna'],
+ peito:['Peito, ombro e tríceps','50 a 60 min','forca','Peito, ombro e tríceps'],
+ costas:['Costas e bíceps','50 a 60 min','forca','Costas e bíceps'],
+ intervalado:['Corrida: intervalado ou ritmo','40 a 50 min','corrida','intervalado'],
+ leve:['Corrida leve (opcional) ou descanso','30 a 35 min','corrida','leve'],
+ longa:['Corrida longa, bem leve','50 a 70 min','corrida','longa'],
+ descanso:['Descanso','—','descanso','']
+};
+const ATIV_CURTO={perna:'Perna',peito:'Peito, ombro e tríceps',costas:'Costas e bíceps',intervalado:'Corrida intervalada',leve:'Corrida leve',longa:'Corrida longa',descanso:'Descanso'};
+const SEM_PAD=['perna','peito','intervalado','costas','leve','longa','descanso'];
+const isoDe=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function semanaTipo(){const s=load('semana',null);return Array.isArray(s)&&s.length===7&&s.every(k=>ATIV[k])?s:SEM_PAD.slice()}
+function chaveDia(d){const t=load('troca.'+isoDe(d),null);return ATIV[t]?t:semanaTipo()[(d.getDay()+6)%7]}
+function planoDia(d){const k=chaveDia(d);return [DIAS[(d.getDay()+6)%7],...ATIV[k],k]}
+const opcoesAtiv=sel=>Object.keys(ATIV_CURTO).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+ATIV_CURTO[k]+'</option>').join('');
 const EXS={
  'Perna':[['Agachamento livre ou no Smith',3,'8 a 12',90],['Leg press',3,'10 a 12',90],['Stiff',3,'10 a 12',90],['Cadeira extensora',3,'12 a 15',60],['Mesa flexora',3,'12 a 15',60],['Panturrilha em pé',3,'15',45]],
  'Peito, ombro e tríceps':[['Supino reto (barra ou halteres)',3,'8 a 12',90],['Supino inclinado com halteres',3,'10 a 12',75],['Desenvolvimento com halteres',3,'10 a 12',75],['Elevação lateral',3,'12 a 15',60],['Tríceps na polia',3,'12',60],['Tríceps francês',2,'12',60]],
@@ -746,7 +771,7 @@ $('cfSalvar').onclick=()=>{
 };
 $('bkSair').onclick=async()=>{
   const o={v:1,cfg,pesos,treinos,cargas,corridas:await dbAll(),extras:{}};
-  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pista\.(agua|ref)\./.test(k))o.extras[k]=localStorage.getItem(k)}
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^pista\.(agua|ref|troca)\.|^pista\.semana$/.test(k))o.extras[k]=localStorage.getItem(k)}
   baixar('pista-copia-'+hojeISO()+'.json',JSON.stringify(o),'application/json');
 };
 $('bkIn').onchange=async e=>{
@@ -755,7 +780,7 @@ $('bkIn').onchange=async e=>{
     if(!confirmar('Restaurar a cópia? Os dados atuais deste celular serão substituídos.'))return;
     cfg=Object.assign({},CFG_PAD,o.cfg);pesos=o.pesos||[];treinos=o.treinos||[];cargas=o.cargas||{};
     save('cfg',cfg);save('pesos',pesos);save('treinos',treinos);save('cargas',cargas);
-    for(const k in o.extras||{})if(/^pista\.(agua|ref)\./.test(k))localStorage.setItem(k,o.extras[k]);
+    for(const k in o.extras||{})if(/^pista\.(agua|ref|troca)\.|^pista\.semana$/.test(k))localStorage.setItem(k,o.extras[k]);
     for(const r of o.corridas||[])await dbPut(r);
     toast('Cópia restaurada');preencheCfg();renderTudo();
   }catch(err){toast('Esse arquivo não é uma cópia do Pista.')}
@@ -764,7 +789,7 @@ $('bkIn').onchange=async e=>{
 
 /* ================= hoje ================= */
 async function renderHoje(){
-  const d=new Date(),i=diaIdx(d),dia=SEMANA[i],sem=semanaPlano(d),w=PLANO[Math.max(0,sem-1)];
+  const d=new Date(),i=diaIdx(d),dia=planoDia(d),sem=semanaPlano(d),w=PLANO[Math.max(0,sem-1)];
   $('hojeData').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+(sem?' · semana '+sem+' de 12':' · o plano começa em '+parseISO(cfg.inicio).toLocaleDateString('pt-BR'));
   let det='';
   if(dia[3]==='corrida'){
@@ -773,7 +798,8 @@ async function renderHoje(){
     if(dia[4]==='leve')det=num(w[3],1).replace(',0','')+' km leve, ou descanso se estiver cansado.';
   }else if(dia[3]==='forca')det=EXS[dia[4]].map(x=>x[0]).slice(0,3).join(', ')+' e mais '+(EXS[dia[4]].length-3)+' exercícios.';
   else det='Dia de descanso. Caminhar leve ajuda na recuperação.';
-  $('hojeCard').innerHTML='<p class="dim">Hoje · '+esc(dia[2])+'</p><h1>'+esc(dia[1])+'</h1><p>'+esc(det)+'</p>'+(dia[3]!=='descanso'?'<button id="hojeIr" style="margin-top:8px;background:#fff;color:#c8361a">'+(dia[3]==='corrida'?'Ir para a corrida':'Abrir o treino')+'</button>':'');
+  const trocado=chaveDia(d)!==semanaTipo()[i];
+  $('hojeCard').innerHTML='<p class="dim">Hoje · '+esc(dia[2])+(trocado?' · trocado':'')+'</p><h1>'+esc(dia[1])+'</h1><p>'+esc(det)+'</p>'+(dia[3]!=='descanso'?'<button id="hojeIr" style="margin-top:8px;background:#fff;color:#c8361a">'+(dia[3]==='corrida'?'Ir para a corrida':'Abrir o treino')+'</button>':'');
   const b=$('hojeIr');if(b)b.onclick=()=>{if(dia[3]==='corrida'){$('runTipo').value=dia[4];renderRunPlano();vai('corrida')}else{$('trSel').value=dia[4];renderTreino();vai('treino')}};
   /* semana */
   const seg=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);const fim=new Date(seg.getTime()+7*864e5);
@@ -781,7 +807,8 @@ async function renderHoje(){
   const segISO=seg.getFullYear()+'-'+String(seg.getMonth()+1).padStart(2,'0')+'-'+String(seg.getDate()).padStart(2,'0');
   const tr=treinos.filter(t=>t.data>=segISO);
   $('kmSemana').textContent=num(rs.reduce((a,r)=>a+r.dist,0)/1000,1);$('treinosSemana').textContent=tr.length;
-  $('semanaLista').innerHTML=SEMANA.map((s,k)=>{const dd=new Date(seg.getTime()+k*864e5);const iso=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');const feito=s[3]==='corrida'?rs.some(r=>new Date(r.data).toDateString()===dd.toDateString()):s[3]==='forca'?tr.some(t=>t.data===iso):false;return '<li class="row sp"'+(k===i?' style="color:var(--acc)"':'')+'><span><b>'+esc(s[0])+'</b> · '+esc(s[1])+'</span><span>'+(feito?'✓':'')+'</span></li>'}).join('');
+  const tipo=semanaTipo();
+  $('semanaLista').innerHTML=DIAS.map((nome,k)=>{const dd=new Date(seg.getFullYear(),seg.getMonth(),seg.getDate()+k);const iso=isoDe(dd);const ch=chaveDia(dd),s=ATIV[ch];const feito=s[2]==='corrida'?rs.some(r=>new Date(r.data).toDateString()===dd.toDateString()):s[2]==='forca'?tr.some(t=>t.data===iso):false;const troc=ch!==tipo[k];return '<li class="row sp" style="gap:8px'+(k===i?';color:var(--acc)':'')+'"><b style="min-width:64px">'+esc(nome)+'</b><select data-iso="'+iso+'" data-pad="'+tipo[k]+'" aria-label="Treino de '+esc(nome)+'" style="flex:1;min-height:40px;padding:6px 8px;font-size:15px'+(troc?';border-color:var(--acc)':'')+'">'+opcoesAtiv(ch)+'</select><span style="min-width:18px">'+(feito?'✓':'')+'</span></li>'}).join('');
   const n=numeros(),copos=load('agua.'+hojeISO(),0),ref=load('ref.'+hojeISO(),[]).filter(Boolean).length;
   if(!temDados()){$('hojeDieta').innerHTML='<h3>Comece pelos seus dados</h3><p>Preencha idade, peso, altura e meta em Progresso, Ajustes. O app calcula suas calorias e proteína a partir deles.</p><button id="irAj" class="pri">Abrir os ajustes</button>';$('irAj').onclick=()=>{vai('prog');$('cfIdade').scrollIntoView({block:'center'})};return}
   $('hojeDieta').innerHTML='<div class="row sp"><h3>Alimentação de hoje</h3><span class="dim">'+n.meta.toLocaleString('pt-BR')+' kcal · '+n.prot+' g proteína</span></div><p>'+ref+' de 5 refeições no plano · '+copos+' copos de água</p>';
@@ -803,7 +830,15 @@ function vai(v){document.querySelectorAll('section[data-v]').forEach(s=>s.classL
 $('nav').onclick=e=>{const b=e.target.closest('button[data-go]');if(b)vai(b.dataset.go)};
 function renderTudo(){renderHoje();renderRunPlano();renderTreino();renderDieta();renderHist();renderProg()}
 preencheCfg();
-{const d=SEMANA[diaIdx()];if(d[3]==='forca')$('trSel').value=d[4];if(d[3]==='corrida')$('runTipo').value=d[4]}
+{const d=planoDia(new Date());if(d[3]==='forca')$('trSel').value=d[4];if(d[3]==='corrida')$('runTipo').value=d[4]}
+$('semanaLista').onchange=e=>{const el=e.target.closest('select[data-iso]');if(!el)return;const iso=el.dataset.iso;
+  if(el.value===el.dataset.pad)localStorage.removeItem('pista.troca.'+iso);else save('troca.'+iso,el.value);
+  if(iso===hojeISO()){const d=planoDia(new Date());if(d[3]==='forca'){$('trSel').value=d[4];renderTreino()}if(d[3]==='corrida'){$('runTipo').value=d[4];renderRunPlano()}}
+  toast(el.value===el.dataset.pad?'Voltou ao plano':'Trocado só neste dia');renderHoje()};
+function renderSemEdit(){const t=semanaTipo();$('semEditLista').innerHTML=DIAS.map((n,k)=>'<div class="row sp" style="gap:8px;margin-top:6px"><label for="se'+k+'" style="min-width:72px;margin:0">'+n+'</label><select id="se'+k+'" style="flex:1">'+opcoesAtiv(t[k])+'</select></div>').join('')}
+$('semEditBt').onclick=()=>{const e=$('semEdit');e.hidden=!e.hidden;if(!e.hidden){renderSemEdit();e.scrollIntoView({block:'start'})}};
+$('semSalvar').onclick=()=>{const t=DIAS.map((n,k)=>$('se'+k).value);save('semana',t);$('semEdit').hidden=true;toast('Semana salva');renderHoje()};
+$('semPadrao').onclick=()=>{localStorage.removeItem('pista.semana');renderSemEdit();toast('Semana original de volta');renderHoje()};
 renderTudo();hrUI();
 if(leRascunho()){mostraRecuperacao();vai('corrida')}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
